@@ -188,13 +188,13 @@ describe("scoring sanity — canonical user archetypes produce sensible #1s", ()
   });
 
   it("when the #1 match IS the current city, every surface shows one honest number", () => {
-    // A Bali resident who loves Bali: the loved-place boost ranks Bali #1, but the
-    // displayed numbers must not fork — no "+9 jump" over itself (live bug, Jul 2026).
+    // Use the highest-fit home for this profile; familiarity cannot force a lower-fit
+    // place into first position. No surface may show a score jump over itself.
     const run = buildScoredRun({
       runId: "test-home",
       createdAt: 0,
       inputs: {
-        currentCity: "Bali",
+        currentCity: "Canggu",
         lovedPlaces: ["Bali"],
         lifestyleMode: "nomadic",
         beachMountain: "beach",
@@ -207,7 +207,7 @@ describe("scoring sanity — canonical user archetypes produce sensible #1s", ()
       },
       source: "quiz",
     });
-    expect(run.ranking[0].name.toLowerCase()).toBe("bali");
+    expect(run.ranking[0].name.toLowerCase()).toBe("canggu");
     expect(run.lifeChange.alreadyHome).toBe(true);
     expect(run.lifeChange.overallDelta).toBe(0);
     expect(run.lifeChange.bestScore).toBe(run.currentCityFit.score);

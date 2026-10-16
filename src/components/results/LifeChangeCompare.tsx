@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { LifeChange } from "@/lib/lifeChange";
+import { fitComparisonHeadline } from "@/lib/fitComparison";
 import { titleCase } from "@/lib/utils";
 import { TrendingUp, ArrowRight } from "lucide-react";
 
@@ -10,6 +11,8 @@ import { TrendingUp, ArrowRight } from "lucide-react";
  */
 export function LifeChangeCompare({ city, lifeChange }: { city: string; lifeChange: LifeChange }) {
   const here = city?.trim() ? titleCase(city.trim()) : "where you live now";
+  const delta = lifeChange.bestScore - lifeChange.currentScore;
+  const headline = fitComparisonHeadline(lifeChange.currentScore, lifeChange.bestScore, lifeChange.alreadyHome, lifeChange.categories[0]);
 
   // The #1 match IS their current city — that's a validation moment, not a "jump".
   // Comparing a city to itself with directional trade-off notes reads as broken math.
@@ -22,7 +25,7 @@ export function LifeChangeCompare({ city, lifeChange }: { city: string; lifeChan
           <Badge variant="accent" className="w-fit">
             <TrendingUp className="size-3" /> Plot twist
           </Badge>
-          <CardTitle className="text-lg">{lifeChange.headline}</CardTitle>
+          <CardTitle className="text-lg">{headline}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="mb-4 rounded-xl border border-border bg-surface p-5 text-center">
@@ -60,9 +63,9 @@ export function LifeChangeCompare({ city, lifeChange }: { city: string; lifeChan
     <Card className="overflow-hidden">
       <CardHeader>
         <Badge variant="accent" className="w-fit">
-          <TrendingUp className="size-3" /> How your life could change
+          <TrendingUp className="size-3" /> Compare your fit
         </Badge>
-        <CardTitle className="text-lg">{lifeChange.headline}</CardTitle>
+        <CardTitle className="text-lg">{headline}</CardTitle>
       </CardHeader>
       <CardContent>
         {/* Overall current → best */}
@@ -73,15 +76,15 @@ export function LifeChangeCompare({ city, lifeChange }: { city: string; lifeChan
             </div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">{here}</div>
           </div>
-          <div className="flex flex-col items-center text-success">
+          <div className={`flex flex-col items-center ${delta > 0 ? "text-success" : "text-muted-foreground"}`}>
             <ArrowRight className="size-5" />
-            {lifeChange.overallDelta > 0 && (
-              <span className="text-xs font-bold tabular-nums">+{lifeChange.overallDelta}</span>
+            {delta !== 0 && (
+              <span className="text-xs font-bold tabular-nums">{delta > 0 ? "+" : ""}{delta}</span>
             )}
           </div>
           <div className="flex-1 text-center">
-            <div className="text-3xl font-extrabold tabular-nums text-gradient">{lifeChange.bestScore}</div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">your best-fit place</div>
+            <div className={`text-3xl font-extrabold tabular-nums ${delta > 0 ? "text-gradient" : "text-muted-foreground"}`}>{lifeChange.bestScore}</div>
+            <div className="mt-0.5 text-[11px] text-muted-foreground">your recommended place</div>
           </div>
         </div>
 

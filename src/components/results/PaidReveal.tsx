@@ -161,6 +161,10 @@ function FullRanking({ ranking }: { ranking: RankedPlace[] }) {
         <CardTitle className="flex items-center gap-2 text-base">
           <Globe2 className="size-4 text-primary" /> Full ranking — all {ranking.length} places
         </CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Ranked by fit, with similarity to places you&apos;ve loved breaking ties. Scores reflect
+          your stated priorities.
+        </p>
       </CardHeader>
       <CardContent className="flex flex-col gap-1.5">
         {shown.map((p) => {

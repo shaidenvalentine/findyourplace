@@ -99,19 +99,19 @@ export default function LandingPage() {
         </h2>
         <div className="mt-14 grid gap-4 sm:grid-cols-3">
           <Step n={1} title="Tell us who you are." body="A few quick answers — or paste a profile your own AI wrote about you." />
-          <Step n={2} title="See your fit." body="Your current city, scored honestly. The gap to your real best place, free." />
-          <Step n={3} title="Unlock your place." body="The name. The full ranking of all 250. The plan to actually get there." />
+          <Step n={2} title="See your fit." body="Compare your current city with the highest-scoring place for your answers, free." />
+          <Step n={3} title="Unlock your place." body="See the full ranking of 250 places, with reasons and trade-offs to guide your research." />
         </div>
       </section>
 
       {/* Real places — the dataset is real, photogenic, and one of these could be theirs. */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-20">
         <h2 className="text-balance text-center text-3xl font-light tracking-[-0.03em] sm:text-5xl">
-          Your place is already on this list.
+          Explore places you could call home.
         </h2>
         <p className="mx-auto mt-4 max-w-md text-center text-base leading-relaxed text-muted-foreground">
           Surf towns, alpine escapes, and megacities — {LOCATION_COUNT} real places, each
-          scored against who you actually are.
+          compared with the preferences you share.
         </p>
         <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {SHOWCASE_IDS.map((id) => {
@@ -210,13 +210,13 @@ export default function LandingPage() {
             icon={<Home className="size-5" />}
             iconClass="bg-secondary/15 text-secondary"
             title="Rooted"
-            body="We pinpoint the single best place on Earth for you to put down roots."
+            body="Compare potential home bases from our list of 250 places using your stated preferences."
           />
           <ModeCard
             icon={<Route className="size-5" />}
             iconClass="bg-primary/15 text-primary"
             title="Nomadic"
-            body="We design a year-round circuit across multiple places that follows your ideal weather."
+            body="Explore a suggested seasonal circuit across multiple places based on your climate preferences."
           />
         </div>
       </section>

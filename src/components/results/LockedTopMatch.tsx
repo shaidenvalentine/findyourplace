@@ -13,7 +13,6 @@ export function LockedTopMatch({
   score,
   continent,
   region,
-  confidence,
   currentScore,
   fitDelta,
   annualTaxSavings,
@@ -39,11 +38,7 @@ export function LockedTopMatch({
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80 backdrop-blur-sm">
             <span className="size-1.5 rounded-full bg-accent" /> Your #1 match
           </span>
-          {typeof confidence === "number" && (
-            <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/50">
-              {confidence}% confidence
-            </span>
-          )}
+
         </div>
 
         <div className="mx-auto w-fit">

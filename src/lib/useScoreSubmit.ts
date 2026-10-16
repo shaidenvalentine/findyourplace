@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveRunLocal, type FreeRun } from "@/lib/run";
-import { clearQuizProgress } from "@/lib/draft";
 import { track } from "@/lib/analytics";
 import type { OnboardingData } from "@/types/onboarding";
 import type { RunSource } from "@/lib/run";
@@ -49,15 +48,8 @@ export function useScoreSubmit() {
       /* analytics must never block navigation */
     }
 
-    // Only NOW is it safe to drop saved quiz progress — a failed score above returns
-    // early and keeps the answers so a reload can retry instead of restarting the quiz.
-    if (source === "quiz") {
-      try {
-        clearQuizProgress();
-      } catch {
-        /* ignore */
-      }
-    }
+    // Keep this tab's quiz answers after scoring, too. Browser Back from results
+    // must restore the completed quiz so the visitor can review or edit it.
 
     router.push(`/results/${runId}`);
   }

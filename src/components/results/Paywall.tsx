@@ -87,10 +87,9 @@ export function Paywall({
           peak of the page, not a plain card sitting under the locked #1. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(60%_100%_at_50%_0%,hsl(var(--accent)/0.16),transparent_70%)]" />
 
-      {/* Cost of inaction — the status quo has a price too. */}
       <p className="relative mb-4 text-sm text-muted-foreground">
-        Every month you stay put is another month in a place that doesn&apos;t fit. You&apos;ve
-        already done the hard part — see where you actually belong.
+        Explore your ranked places, compare their trade-offs, and use your results
+        as a starting point for deciding where to visit or live.
       </p>
 
       <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">

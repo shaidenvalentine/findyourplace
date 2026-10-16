@@ -12,10 +12,9 @@ import { resolvePlace } from "./resolve";
  *
  *  - Unexpressed axes contribute neutrally (50), so a place's strength on something the
  *    user never asked about can't inflate its rank. (Kills amenity-max + the tax leak.)
- *  - Hard constraints (deal-breakers / must-haves) filter, they don't softly nudge.
- *  - Revealed preference ("places you've loved") blends place-character similarity, and a
- *    loved place that's in-universe and clears constraints is pulled toward #1 — the
- *    "I always knew" result.
+ *  - Supported constraints penalize fit; this ranking still includes all locations.
+ *  - Revealed preference ("places you've loved") helps break equal displayed-fit ties.
+ *    A lower-scoring loved place cannot displace a higher-scoring recommendation.
  *
  * Category fits map onto the SAME 10 labels the UI already uses, and the ranking score is
  * derived from those same fits, so what users see (bars) and what we rank by never drift.
@@ -42,7 +41,7 @@ const num = (v: number | null | undefined, fallback: number) => (typeof v === "n
 // ── Country aggregates (offline) — average dataset fields per country, used to impute
 // missing place data AND to synthesize a vector for an unlisted current city. ───────────
 type Agg = Record<string, { sum: number; n: number }>;
-let countryAgg: Map<string, Record<string, number>> | null = null;
+const aggregateCache = new WeakMap<Location[], Map<string, Record<string, number>>>();
 const AGG_FIELDS = [
   "cost_of_living_score", "rent_score", "safety_score", "healthcare_score", "climate_score",
   "avg_temp_summer", "avg_temp_winter", "humidity_level", "sunshine_days", "beach_access_score",
@@ -53,7 +52,8 @@ const AGG_FIELDS = [
 ] as const;
 
 function buildAggregates(locations: Location[]) {
-  if (countryAgg) return countryAgg;
+  const cached = aggregateCache.get(locations);
+  if (cached) return cached;
   const byCountry = new Map<string, Agg>();
   for (const l of locations) {
     const a = byCountry.get(l.country) ?? {};
@@ -67,12 +67,13 @@ function buildAggregates(locations: Location[]) {
     }
     byCountry.set(l.country, a);
   }
-  countryAgg = new Map();
+  const countryAgg = new Map<string, Record<string, number>>();
   for (const [country, a] of byCountry) {
     const out: Record<string, number> = {};
     for (const f of AGG_FIELDS) if (a[f]) out[f] = a[f].sum / a[f].n;
     countryAgg.set(country, out);
   }
+  aggregateCache.set(locations, countryAgg);
   return countryAgg;
 }
 
@@ -97,6 +98,13 @@ interface CategoryIdeal {
 }
 type Ideal = Record<string, CategoryIdeal>;
 
+function healthWeights(p: OnboardingData) {
+  return {
+    fitness: p.wellnessImportance === "high" || p.gymCulture === "important" ? 1 : p.wellnessImportance === "medium" ? 0.5 : 0,
+    healthcare: p.healthcarePriority === "essential" ? 1.3 : p.healthcarePriority === "nice" ? 0.5 : 0,
+  };
+}
+
 function buildIdeal(p: OnboardingData): Ideal {
   const has = (v: unknown) => v !== undefined && v !== null && (Array.isArray(v) ? v.length > 0 : String(v).trim() !== "");
   const ideal: Ideal = {};
@@ -116,24 +124,28 @@ function buildIdeal(p: OnboardingData): Ideal {
   }
 
   // Community.
-  if (has(p.communityVibes) || p.familyProximity) ideal.community.want = 1;
+  // Family proximity needs an actual family location; legacy answers alone cannot
+  // establish either geographic distance or a preference for community amenities.
+  if (has(p.communityVibes)) ideal.community.want = 1;
 
-  // Career.
-  if (p.workStyle === "remote" || has(p.industries)) ideal.career.want = p.workStyle === "remote" ? 1 : 0.8;
+  // Career: industry names alone cannot establish a local job market fit.
+  if (p.workStyle === "remote" || p.communityVibes?.includes("startup")) ideal.career.want = p.workStyle === "remote" ? 1 : 0.8;
 
   // Cost — only as strong as the user signals; tax folds in ONLY if tax-sensitive.
   if (p.budgetRange === "budget" || p.mustHaves?.includes("affordable")) ideal.cost.want = 1.2;
   else if (p.budgetRange === "mid-range") ideal.cost.want = 0.7;
   else if (p.budgetRange === "luxury") ideal.cost.want = 0.2;
+  else if (p.taxSensitivity === "very-sensitive") ideal.cost.want = 1;
+  else if (p.taxSensitivity === "somewhat") ideal.cost.want = 0.5;
 
   // Safety.
   if (p.safetyPriority === "top-priority" || p.riskTolerance === "low" || p.mustHaves?.includes("safety") || p.dealBreakers?.includes("high-crime")) {
     ideal.safety.want = p.safetyPriority === "top-priority" ? 1.3 : 1;
   } else if (p.safetyPriority === "important") ideal.safety.want = 0.7;
 
-  // Wellness.
-  if (p.wellnessImportance === "high" || p.gymCulture === "important") ideal.wellness.want = 1;
-  else if (p.wellnessImportance === "medium") ideal.wellness.want = 0.5;
+  // Medical care and fitness are distinct signals within Health & Wellness.
+  const health = healthWeights(p);
+  ideal.wellness.want = health.fitness + health.healthcare;
 
   // Travel/connectivity.
   if (p.airportImportance === "essential" || p.airportConnectivity === "important" || p.travelFrequency === "frequent") ideal.travel.want = 1;
@@ -152,6 +164,10 @@ function buildIdeal(p: OnboardingData): Ideal {
     if (vals.length) ideal.lifestyle = { want: 1, target: vals.reduce((s, v) => s + v, 0) / vals.length, tol: 24 };
   }
 
+  // An explicit nightlife requirement concerns nightlife access, not an urbanity
+  // proxy where good transit can compensate for an absent evening scene.
+  if (p.mustHaves?.includes("nightlife")) ideal.lifestyle = { want: 1.3, target: null, tol: 24 };
+
   return ideal;
 }
 
@@ -164,7 +180,8 @@ function placeAttrs(loc: Location, p: OnboardingData, locations: Location[]): Re
 
   // nature: pick the terrain the user cares about; else overall outdoor.
   let nature = f("outdoor_score", 55);
-  if (p.beachMountain === "beach") nature = Math.max(f("beach_access_score", 40), (nature + f("beach_access_score", 40)) / 2);
+  if (p.mustHaves?.includes("beach")) nature = f("beach_access_score", 40);
+  else if (p.beachMountain === "beach") nature = Math.max(f("beach_access_score", 40), (nature + f("beach_access_score", 40)) / 2);
   else if (p.beachMountain === "mountains") nature = Math.max(f("mountain_access_score", 40), (nature + f("mountain_access_score", 40)) / 2);
   else if (p.beachMountain === "either") nature = Math.max(f("beach_access_score", 40), f("mountain_access_score", 40), f("outdoor_score", 55));
 
@@ -172,20 +189,35 @@ function placeAttrs(loc: Location, p: OnboardingData, locations: Location[]): Re
     + (loc.tags?.includes("digital-nomad") && (p.communityVibes?.includes("digital-nomad")) ? 12 : 0)
     + (loc.tags?.includes("expat") && p.communityVibes?.includes("expat") ? 8 : 0));
 
-  const career = clamp(0.55 * f("startup_ecosystem_score", 50) + 0.45 * f("internet_quality_score", 70));
+  // Remote employment does not imply founding a startup or needing local jobs.
+  // Use startup infrastructure only when that community is explicitly requested.
+  const career = p.workStyle === "remote" && !p.communityVibes?.includes("startup")
+    ? f("internet_quality_score", 70)
+    : clamp(0.55 * f("startup_ecosystem_score", 50) + 0.45 * f("internet_quality_score", 70));
 
   // cost: affordability; fold tax friendliness in ONLY for tax-sensitive users.
   let cost = (f("cost_of_living_score", 50) + f("rent_score", 50)) / 2;
-  if (p.taxSensitivity === "very-sensitive") cost = cost * 0.55 + f("tax_friendliness_score", 50) * 0.45;
+  // An omitted budget is not evidence that cheaper living is preferred.
+  const hasBudgetPreference = Boolean(p.budgetRange) || p.mustHaves?.includes("affordable");
+  if (!hasBudgetPreference && (p.taxSensitivity === "very-sensitive" || p.taxSensitivity === "somewhat")) {
+    cost = f("tax_friendliness_score", 50);
+  } else if (p.taxSensitivity === "very-sensitive") cost = cost * 0.55 + f("tax_friendliness_score", 50) * 0.45;
   else if (p.taxSensitivity === "somewhat") cost = cost * 0.85 + f("tax_friendliness_score", 50) * 0.15;
 
   const safety = clamp(0.7 * f("safety_score", 65) + 0.3 * f("healthcare_score", 65));
-  const wellness = clamp(0.7 * f("wellness_score", 55) + 0.3 * f("outdoor_score", 55));
+  const fitness = clamp(0.7 * f("wellness_score", 55) + 0.3 * f("outdoor_score", 55));
+  const health = healthWeights(p);
+  const healthWeight = health.fitness + health.healthcare;
+  const wellness = healthWeight > 0
+    ? (fitness * health.fitness + f("healthcare_score", 65) * health.healthcare) / healthWeight
+    : fitness;
   const travel = clamp(0.7 * f("airport_connectivity_score", 50) + 0.3 * f("transit_score", 50));
   const culture = f("culture_openness_score", 60);
 
   // lifestyle urban-energy level (matched against target).
-  const lifestyle = clamp(0.45 * f("walkability_score", 55) + 0.3 * f("nightlife_score", 50) + 0.25 * f("transit_score", 50));
+  const lifestyle = p.mustHaves?.includes("nightlife")
+    ? f("nightlife_score", 50)
+    : clamp(0.45 * f("walkability_score", 55) + 0.3 * f("nightlife_score", 50) + 0.25 * f("transit_score", 50));
 
   return { climate: warmth, nature, community, career, cost, safety, wellness, travel, culture, lifestyle };
 }
@@ -221,17 +253,27 @@ export function fitCategories(loc: Location, p: OnboardingData, locations: Locat
   return raw.map((c) => ({ ...c, weight: c.weight / total }));
 }
 
-// ── Hard constraints: a place that fails a non-negotiable is filtered down, hard. ────────
-function constraintMultiplier(loc: Location, p: OnboardingData, locations: Location[]): number {
-  let m = 1;
+// Constraint reductions and explanations share one decision path.
+export function fitConstraints(loc: Location, p: OnboardingData, locations: Location[]): { factor: number; reason: string }[] {
+  const failures: { factor: number; reason: string }[] = [];
   const f = (k: (typeof AGG_FIELDS)[number], prior: number) => field(loc, k, prior, locations);
-  if ((p.safetyPriority === "top-priority" || p.dealBreakers?.includes("high-crime")) && f("safety_score", 65) < 55) m *= 0.55;
-  if (p.beachMountain === "beach" && p.mustHaves?.includes("beach") && f("beach_access_score", 0) < 35) m *= 0.55;
-  if (p.beachMountain === "mountains" && f("mountain_access_score", 0) < 30) m *= 0.7;
-  if (p.preferredClimate === "tropical" && num(loc.avg_temp_winter, 10) < 14) m *= 0.6;
-  if (p.preferredClimate === "cold" && num(loc.avg_temp_summer, 25) > 30) m *= 0.65;
-  if ((p.budgetRange === "budget" || p.dealBreakers?.includes("expensive")) && f("cost_of_living_score", 50) < 40) m *= 0.6;
-  return m;
+  if ((p.safetyPriority === "top-priority" || p.mustHaves?.includes("safety") || p.dealBreakers?.includes("high-crime")) && f("safety_score", 65) < 55)
+    failures.push({ factor: 0.55, reason: "Safety rating falls below your stated requirement" });
+  if (p.mustHaves?.includes("beach") && f("beach_access_score", 0) < 35)
+    failures.push({ factor: 0.55, reason: "Beach access does not meet your beach requirement" });
+  if (p.beachMountain === "mountains" && f("mountain_access_score", 0) < 30)
+    failures.push({ factor: 0.7, reason: "Limited mountain access conflicts with your preference" });
+  if (p.preferredClimate === "tropical" && num(loc.avg_temp_winter, 10) < 14)
+    failures.push({ factor: 0.6, reason: "Winter temperatures conflict with your tropical climate preference" });
+  if (p.preferredClimate === "cold" && num(loc.avg_temp_summer, 25) > 30)
+    failures.push({ factor: 0.65, reason: "Hot summers conflict with your cool climate preference" });
+  if ((p.budgetRange === "budget" || p.mustHaves?.includes("affordable") || p.dealBreakers?.includes("expensive")) && f("cost_of_living_score", 50) < 40)
+    failures.push({ factor: 0.6, reason: "Affordability rating conflicts with your budget requirement" });
+  return failures;
+}
+
+function constraintMultiplier(loc: Location, p: OnboardingData, locations: Location[]): number {
+  return fitConstraints(loc, p, locations).reduce((product, failure) => product * failure.factor, 1);
 }
 
 function weightedFit(cats: CategoryScoreV2[]): number {
@@ -279,19 +321,16 @@ function cosine(a: number[], b: number[]): number {
   return na && nb ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
 }
 
-function lovedVectors(p: OnboardingData, locations: Location[]): { ids: Set<string>; vecs: number[][] } {
-  const ids = new Set<string>();
+function lovedVectors(p: OnboardingData, locations: Location[]): { vecs: number[][] } {
   const vecs: number[][] = [];
   for (const raw of p.lovedPlaces ?? []) {
     const r = resolvePlace(raw, locations);
-    // Always let the loved place's CHARACTER influence resonance — resolvePlace returns a
-    // real vector even when the exact name isn't in our curated set (it synthesizes one
-    // from the country). Only an exact curated match gets pinned toward #1 (via ids), so an
-    // unresolved "Oaxaca"/"Tbilisi" still shapes the blend instead of silently no-op'ing.
-    vecs.push(vec(r.location, locations));
-    if (r.matched) ids.add(r.matched.id);
+    // A country/global estimate does not establish the character of a loved city.
+    // Unknown names must not change recommendations using invented preferences.
+    if (!r.matched) continue;
+    vecs.push(vec(r.matched, locations));
   }
-  return { ids, vecs };
+  return { vecs };
 }
 
 export interface RankedMatch {
@@ -309,7 +348,8 @@ export function rankLocationsV2(locations: Location[], p: OnboardingData): Ranke
 
   const scored = locations.map((loc) => {
     const cats = fitCategories(loc, p, locations);
-    const base = weightedFit(cats) * constraintMultiplier(loc, p, locations);
+    const constraint = constraintMultiplier(loc, p, locations);
+    const base = weightedFit(cats) * constraint;
 
     let resonance = 0;
     if (hasLoved) {
@@ -320,40 +360,29 @@ export function rankLocationsV2(locations: Location[], p: OnboardingData): Ranke
       // uniformly inflating every score.
       resonance = Math.max(0, Math.min(1, (c - 0.86) / 0.14));
     }
-    // Blend fit with resonance; a place the user explicitly loves is pulled to the top.
-    let blended = hasLoved ? base * 0.7 + resonance * 100 * 0.3 : base;
-    if (loved.ids.has(loc.id)) blended = Math.max(blended, 96);
+    // Familiarity breaks equal displayed-fit ties; it cannot overrule a better fit.
+    const blended = hasLoved ? (weightedFit(cats) * 0.7 + resonance * 100 * 0.3) * constraint : base;
 
     // The DISPLAYED score is always the honest fit — the exact formula the current-city
-    // card uses — so one place shows one number everywhere. Resonance and the loved pin
-    // shape RANK ORDER only; letting them into the display made a Bali resident who loves
-    // Bali see "90 fit" and "99 match" for the same city on the same page.
+    // card uses — so one place shows one number everywhere. Familiarity only breaks ties.
     const display = spread(base);
     return { location: loc, totalScore: blended, displayScore: display, categoryScores: cats, rank: 0 };
   });
 
-  // Primary: fit/resonance. Tie-break: a bigger, safer city — so a near-tie (and the
+  // Primary: displayed fit. Tie-break: fit/resonance, then a bigger, safer city so the
   // degenerate all-neutral case of an empty profile) resolves to a sensible, notable place
   // instead of whatever happens to sit first in the dataset.
   scored.sort(
     (a, b) =>
+      b.displayScore - a.displayScore ||
       b.totalScore - a.totalScore ||
       num(b.location.population, 0) - num(a.location.population, 0) ||
       num(b.location.safety_score, 0) - num(a.location.safety_score, 0),
   );
   scored.forEach((s, i) => (s.rank = i + 1));
 
-  // A ranked list must read monotonically. Rank comes from the blended score (fit +
-  // revealed-preference resonance), display from honest fit — so without this cap a
-  // user who loves Bali could see "#1 Bali 90" sitting above "#9 Dubai 95", which reads
-  // as broken math. Revealed preference PROMOTES what you love; it never inflates a
-  // number — so every place's displayed score is capped by the one ranked above it.
-  // For profiles with no loved places, blended === fit and this is a no-op.
-  let cap = 99;
-  for (const s of scored) {
-    s.displayScore = Math.min(s.displayScore, cap);
-    cap = s.displayScore;
-  }
+  // Never alter a city's fit to make the list look sorted. Ranking also considers
+  // similarity to loved places; the displayed fit must remain that city's own score.
   return scored;
 }
 

@@ -9,8 +9,7 @@ import type { OnboardingData } from "@/types/onboarding";
  * fixed profiles; this file locks the STRUCTURAL guarantees every profile must satisfy:
  *
  *  1. Ranks are contiguous 1..N.
- *  2. Displayed scores never increase down the ranking (a ranked list must read
- *     monotonically, even when revealed-preference resonance decides the order).
+ *  2. Each displayed score equals that city's own fit, independent of list position.
  *  3. Every displayed score lives in the display band [28, 99].
  *  4. The current-city composite is the weighted average of its six displayed
  *     dimension tiles (the tiles partition all 10 categories with the user's own
@@ -64,7 +63,24 @@ const rnd = mulberry32(20260703);
 const PROFILES = Array.from({ length: 12 }, () => randomProfile(rnd));
 
 describe("engine invariants (seeded profile sweep)", () => {
-  it("ranking is contiguous, monotone in displayed score, and within the display band", () => {
+  it("does not flatten scores or override affordability for a loved expensive city", () => {
+    const p: OnboardingData = {
+      mustHaves: ["affordable"], budgetRange: "budget", lovedPlaces: ["Bali", "Miami"],
+      workStyle: "remote", gymCulture: "important", outdoorUrban: "urban",
+      beachMountain: "beach", lifestyleMode: "rooted", communityVibes: ["expat"],
+      noiseTolerance: "medium", safetyPriority: "flexible", taxSensitivity: "somewhat",
+      preferredClimate: "mediterranean", airportImportance: "essential",
+      healthcarePriority: "essential", wellnessImportance: "high",
+    };
+    const results = scoreLocations(LOCATIONS, p);
+    const miami = results.find(r => r.location.name === "Miami")!;
+    const bali = results.find(r => r.location.name === "Bali")!;
+    expect(bali.totalScore).toBe(scoreCurrentCity("Bali", LOCATIONS, p).score);
+    expect(bali.totalScore).toBeGreaterThan(miami.totalScore);
+    expect(bali.rank).toBeLessThan(miami.rank);
+    expect(new Set(results.slice(0, 10).map(r => r.totalScore)).size).toBeGreaterThan(1);
+  });
+  it("ranking is contiguous and each displayed score is the city's own fit", () => {
     for (const p of PROFILES) {
       const results = scoreLocations(LOCATIONS, p);
       expect(results.length).toBe(LOCATIONS.length);
@@ -72,10 +88,8 @@ describe("engine invariants (seeded profile sweep)", () => {
       for (let i = 0; i < results.length; i++) {
         expect(results[i].totalScore).toBeGreaterThanOrEqual(28);
         expect(results[i].totalScore).toBeLessThanOrEqual(99);
-        if (i > 0) {
-          // The user-facing list must never show a bigger number below a smaller one.
-          expect(results[i].totalScore).toBeLessThanOrEqual(results[i - 1].totalScore);
-        }
+        expect(results[i].totalScore).toBe(scoreCurrentCity(results[i].location.name, LOCATIONS, p).score);
+        if (i > 0) expect(results[i - 1].totalScore).toBeGreaterThanOrEqual(results[i].totalScore);
       }
     }
   });
@@ -109,7 +123,7 @@ describe("engine invariants (seeded profile sweep)", () => {
     }
   });
 
-  it("a loved place rises to #1 without breaking display monotonicity", () => {
+  it("loved places do not override higher fit or change any city's fit score", () => {
     const p: OnboardingData = {
       currentCity: "Bali",
       lifestyleMode: "nomadic",
@@ -124,9 +138,9 @@ describe("engine invariants (seeded profile sweep)", () => {
       lovedPlaces: ["Bali"],
     };
     const results = scoreLocations(LOCATIONS, p);
-    expect(results[0].location.name.toLowerCase()).toBe("bali");
-    for (let i = 1; i < results.length; i++) {
-      expect(results[i].totalScore).toBeLessThanOrEqual(results[i - 1].totalScore);
+    expect(results[0].totalScore).toBe(Math.max(...results.map(r => r.totalScore)));
+    for (let i = 0; i < results.length; i++) {
+      expect(results[i].totalScore).toBe(scoreCurrentCity(results[i].location.name, LOCATIONS, p).score);
     }
   });
 });

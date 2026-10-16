@@ -1,6 +1,46 @@
 import { describe, expect, it } from "vitest";
 import { normalizeProfileHeuristic } from "./profileNormalizer";
 
+describe("conservative heuristic preferences", () => {
+  it("recognizes common plural terrain words without substring matches", () => {
+    expect(normalizeProfileHeuristic("I love beaches.", "").inputs.beachMountain).toBe("beach");
+    expect(normalizeProfileHeuristic("I enjoy mountains and trails.", "").inputs.beachMountain).toBe("mountains");
+  });
+  it("does not borrow essential healthcare importance for airport access", () => {
+    const { inputs } = normalizeProfileHeuristic("Healthcare is essential and airport access is important.", "");
+    expect(inputs.healthcarePriority).toBe("essential");
+    expect(inputs.airportImportance).toBe("important");
+  });
+  it.each(["Airport access is essential.", "I fly often."])("retains explicit essential travel signals: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.airportImportance).toBe("essential");
+  });
+  it.each(["I drove past the airport.", "I need reliable internet connectivity."])("does not infer travel priority from incidental mentions: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.airportImportance).toBeUndefined();
+  });
+  it.each([
+    ["I hate humid tropical weather.", "preferredClimate"],
+    ["I don't like nightlife or partying.", "noiseTolerance"],
+    ["I do not want to live near the beach.", "beachMountain"],
+    ["I dislike cold weather.", "preferredClimate"],
+    ["I want to avoid expensive luxury destinations.", "budgetRange"],
+    ["I am a researcher who likes books.", "beachMountain"],
+    ["I am proactive and interested in architecture.", "wellnessImportance"],
+  ])("does not convert negative or incidental text into a positive preference: %s", (text, key) => {
+    expect(normalizeProfileHeuristic(text, "").inputs).not.toHaveProperty(key);
+  });
+  it("retains positive signals in a separate clause", () => {
+    const { inputs } = normalizeProfileHeuristic("I hate humid weather, but I love a mild climate. I work remotely.", "");
+    expect(inputs.preferredClimate).toBe("mediterranean");
+  });
+  it("does not turn a preference into a non-negotiable", () => {
+    expect(normalizeProfileHeuristic("I enjoy beaches and affordable places.", "").inputs.mustHaves).toBeUndefined();
+  });
+  it("retains explicit non-negotiables", () => {
+    expect(normalizeProfileHeuristic("It must be affordable. Living near a beach is non-negotiable.", "").inputs.mustHaves)
+      .toEqual(["affordable", "beach"]);
+  });
+});
+
 describe("profile tax sensitivity", () => {
   it.each([
     "Taxes are not a priority. I work remotely and love the beach.",
@@ -37,4 +77,19 @@ describe("profile tax sensitivity", () => {
       expect(normalizeProfileHeuristic(text, "").inputs.taxSensitivity).toBeUndefined();
     },
   );
+});
+
+describe("explicit healthcare and tax priorities", () => {
+  it.each(["I work in healthcare.", "I read medical journals.", "My sister works in a medical clinic."])("does not infer healthcare needs from biography: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.healthcarePriority).toBeUndefined();
+  });
+  it("preserves nice-to-have healthcare without escalating it", () => {
+    expect(normalizeProfileHeuristic("Healthcare is nice to have.", "").inputs.healthcarePriority).toBe("nice");
+  });
+  it.each(["Healthcare is essential.", "Access to medical care is non-negotiable."])("retains explicit healthcare requirements: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.healthcarePriority).toBe("essential");
+  });
+  it.each(["I work as a tax accountant.", "I filed my taxes yesterday.", "I dislike tax havens."])("does not infer tax optimization from incidental or negative mentions: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.taxSensitivity).toBeUndefined();
+  });
 });

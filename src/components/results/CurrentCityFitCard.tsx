@@ -7,7 +7,7 @@ import { MapPin } from "lucide-react";
 export function CurrentCityFitCard({ city, fit }: { city: string; fit: CurrentCityScore }) {
   const displayCity = city?.trim() ? titleCase(city.trim()) : "where you live now";
   const verdict =
-    fit.score >= 80 ? "You're already living a great fit." : fit.score >= 60 ? "A decent fit — but not your best." : "There's a better fit out there for you.";
+    fit.score >= 80 ? "You're already living a great fit." : fit.score >= 60 ? "Your current city fits some of your priorities." : "Your current city has tradeoffs against your priorities.";
 
   return (
     <Card>

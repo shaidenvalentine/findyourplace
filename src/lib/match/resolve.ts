@@ -78,10 +78,11 @@ const AGG_FIELDS = [
 ] as const;
 
 type Stats = { byCountry: Map<string, Record<string, number>>; global: Record<string, number> };
-let stats: Stats | null = null;
+const statsCache = new WeakMap<Location[], Stats>();
 
 function buildStats(locations: Location[]): Stats {
-  if (stats) return stats;
+  const cached = statsCache.get(locations);
+  if (cached) return cached;
   const acc = new Map<string, Record<string, { s: number; n: number }>>();
   const g: Record<string, { s: number; n: number }> = {};
   for (const l of locations) {
@@ -103,7 +104,8 @@ function buildStats(locations: Location[]): Stats {
   }
   const global: Record<string, number> = {};
   for (const f of AGG_FIELDS) if (g[f]) global[f] = g[f].s / g[f].n;
-  stats = { byCountry, global };
+  const stats = { byCountry, global };
+  statsCache.set(locations, stats);
   return stats;
 }
 

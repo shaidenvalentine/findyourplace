@@ -1,5 +1,6 @@
 import type { CategoryScore, CurrentCityScore } from "@/lib/scoring";
 import { displayFit } from "@/lib/match/engine";
+import { fitComparisonHeadline } from "@/lib/fitComparison";
 
 export interface LifeChangeCategory {
   label: string;
@@ -110,21 +111,7 @@ export function computeLifeChange(
   const overallDelta = bestScore - currentScore;
 
   const topGain = categories[0];
-  // Only name a "biggest leap" when a category actually leaps.
-  const hasLeap = topGain.delta >= 3;
-  const headline = alreadyHome
-    ? `You might already be living in your place.`
-    : overallDelta >= 8
-      ? hasLeap
-        ? `Your fit jumps +${overallDelta} — biggest leap: ${topGain.label.toLowerCase()}.`
-        : `Your fit jumps +${overallDelta} over where you are now.`
-      : overallDelta > 0
-        ? hasLeap
-          ? `A real step up — especially ${topGain.label.toLowerCase()}.`
-          : `A real step up from where you are now.`
-        : overallDelta === 0
-          ? `A dead heat on fit — the difference is in the details.`
-          : `You're already in a strong-fit city — but there's an even better match.`;
+  const headline = fitComparisonHeadline(currentScore, bestScore, alreadyHome, topGain);
 
   return { currentScore, bestScore, overallDelta, categories, headline, alreadyHome, runnerUpScore };
 }

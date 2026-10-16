@@ -1,0 +1,22 @@
+import { createElement } from "react";
+import { expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { DeepenMatch } from "@/components/results/DeepenMatch";
+import { LockedTopMatch } from "@/components/results/LockedTopMatch";
+import type { FreeRun } from "./run";
+
+it("does not let a stale confidence value hide unanswered refinement questions", () => {
+  const free = { inputs: {}, confidence: 98 } as FreeRun;
+  const html = renderToStaticMarkup(createElement(DeepenMatch, { free, onRefined: () => {} }));
+  expect(html).toContain("Sharpen my match");
+  expect(html).toContain('width:0%');
+  expect(html).toContain("profile completion, not matching accuracy");
+  expect(html.replace(/<[^>]*>/g, "")).not.toContain("98%");
+  expect(html).not.toContain("preferences complete");
+});
+
+it("does not present an uncalibrated confidence percentage at the paywall", () => {
+  const html = renderToStaticMarkup(createElement(LockedTopMatch, { score: 80, continent: "Asia", region: null, confidence: 98 }));
+  expect(html.replace(/<[^>]*>/g, "")).not.toContain("98%");
+  expect(html).not.toContain("confidence");
+});

@@ -1,3 +1,4 @@
+import type { ExtractedProfile } from "./profileExtractionSchema";
 import type { OnboardingData } from "@/types/onboarding";
 
 export interface NormalizedProfile {
@@ -12,9 +13,19 @@ export interface NormalizedProfile {
  * never log or persist the raw profile (see CLAUDE.md privacy guardrail).
  */
 export function normalizeProfileHeuristic(text: string, currentCity: string): NormalizedProfile {
-  const t = ` ${text.toLowerCase()} `;
-  const has = (...words: string[]) => words.some((w) => t.includes(w));
-  const inputs: OnboardingData = { currentCity };
+  const t = ` ${text.toLowerCase().replace(/[’‘]/g, "'")} `;
+  // This fallback cannot reliably interpret arbitrary prose. Prefer omission to
+  // reversing a dislike or inventing a preference from a substring (sea/research).
+  // Ambiguous negative clauses are left for the editable preference review.
+  const clauses = t.split(/[.!?;\n]|\bbut\b/);
+  const negative = /\b(?:not|never|no|hate|hates|dislike|dislikes|avoid|avoids|without|don't|doesn't|isn't|aren't|can't|cannot)\b/;
+  const affirmative = clauses.filter(c => !negative.test(c.replace(/\bnot only\b/g, "")));
+  const has = (...words: string[]) => words.some(w => {
+    const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pattern = new RegExp(`\\b${escaped}\\b`);
+    return affirmative.some(c => pattern.test(c));
+  });
+  const inputs: ExtractedProfile & { currentCity: string } = { currentCity };
 
   // 9 — movement / lifestyle mode
   if (has("nomad", "travel constantly", "always moving", "digital nomad", "roam")) inputs.lifestyleMode = "nomadic";
@@ -27,25 +38,18 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   else if (has("four seasons", "temperate", "moderate climate")) inputs.preferredClimate = "temperate";
 
   // beach vs mountain
-  if (has("beach", "ocean", "coast", "surf", "sea")) inputs.beachMountain = "beach";
-  else if (has("mountain", "hiking", "alpine", "ski", "trail")) inputs.beachMountain = "mountains";
+  if (has("beach", "beaches", "ocean", "coast", "surf", "sea")) inputs.beachMountain = "beach";
+  else if (has("mountain", "mountains", "hiking", "alpine", "ski", "trail", "trails")) inputs.beachMountain = "mountains";
 
   // 3 — rhythm / noise
   if (has("quiet", "slow", "calm", "peaceful", "introvert")) inputs.noiseTolerance = "low";
   else if (has("nightlife", "party", "vibrant", "energy", "buzzing")) inputs.noiseTolerance = "high";
-  else inputs.noiseTolerance = "medium";
   if (has("urban", "city life", "walkable")) inputs.outdoorUrban = "urban";
 
   // 4 — work
-  if (has("remote", "work from anywhere", "freelance", "online business")) inputs.workStyle = "remote";
-  const industries: string[] = [];
-  if (has("tech", "software", "developer", "engineer", "startup")) industries.push("tech");
-  if (has("creative", "design", "artist", "writer")) industries.push("creative");
-  if (has("finance", "investing", "trading")) industries.push("finance");
-  if (industries.length) inputs.industries = industries;
-
+  if (has("remote", "remotely", "work from anywhere", "freelance", "online business")) inputs.workStyle = "remote";
   // 5 — community
-  const vibes: string[] = [];
+  const vibes: NonNullable<ExtractedProfile["communityVibes"]> = [];
   if (has("nomad", "remote community", "coworking")) vibes.push("digital-nomad");
   if (has("founder", "startup scene", "builders")) vibes.push("startup");
   if (has("expat", "international")) vibes.push("expat");
@@ -55,7 +59,6 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   // 6 — money / tax
   if (has("tight budget", "affordable", "cheap", "frugal", "stretch")) inputs.budgetRange = "budget";
   else if (has("luxury", "high budget", "no budget", "premium", "expensive taste")) inputs.budgetRange = "luxury";
-  else inputs.budgetRange = "mid-range";
   // Recognize explicit indifference before the positive tax keyword. Keep the
   // negation tied to taxes so unrelated preferences cannot reverse this signal.
   const taxText = t.replace(/[’‘]/g, "'");
@@ -66,7 +69,9 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
     /\bnot\s+(?:particularly\s+|very\s+)?tax[- ]sensitive\b/,
   ].some((pattern) => pattern.test(taxText));
   if (taxIsNotPriority) inputs.taxSensitivity = "not-sensitive";
-  else if (/\btax(?:es|ation)?\b/.test(taxText)) inputs.taxSensitivity = "very-sensitive";
+  else if (affirmative.some(c => /\b(?:low[- ]+)?tax(?:es|ation)?(?: optimization)?\s+(?:(?:is|are)\s+)?(?:(?:a|my|top)\s+)*(?:important|priority|essential|matter)|\btax[- ]sensitive\b|\b(?:want|need|prefer)\s+(?:a\s+)?tax[- ]free\b/.test(c))) {
+    inputs.taxSensitivity = "very-sensitive";
+  }
 
   // 7 — temperament
   if (has("risk-averse", "stability", "secure", "cautious")) inputs.riskTolerance = "low";
@@ -76,20 +81,28 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
     inputs.wellnessImportance = "high";
     inputs.gymCulture = "important";
   }
-  if (has("healthcare", "medical", "health condition")) inputs.healthcarePriority = "essential";
+  // A profession or incidental health mention is not a relocation requirement.
+  // Keep intensity attached to care itself rather than borrowing another need.
+  const carePriority = (priority: string) => affirmative.some(c =>
+    new RegExp(`\\b(?:healthcare|medical care|health care)(?: access)?\\s+(?:is\\s+)?(?:${priority})\\b`).test(c));
+  if (carePriority("essential|non-negotiable")) inputs.healthcarePriority = "essential";
+  else if (carePriority("important|nice[- ]to[- ]have")) inputs.healthcarePriority = "nice";
 
   // safety
   if (has("safe", "safety", "low crime", "secure")) inputs.safetyPriority = "top-priority";
 
   // travel connectivity
-  if (has("airport", "fly often", "frequent flyer", "connectivity")) inputs.airportImportance = "essential";
+  const airportPriority = (priority: string) => affirmative.some(c =>
+    new RegExp(`\\b(?:major airport|airport(?: access| connectivity)?)\\s+(?:is\\s+)?(?:${priority})\\b`).test(c));
+  if (has("fly often", "frequent flyer") || airportPriority("essential|non-negotiable")) inputs.airportImportance = "essential";
+  else if (airportPriority("important|nice to have")) inputs.airportImportance = "important";
 
   // 10 — non-negotiables
-  const mustHaves: string[] = [];
-  if (has("must be affordable", "affordability is", "affordable")) mustHaves.push("affordable");
-  if (has("must be safe", "safety is non")) mustHaves.push("safety");
-  if (has("nature is", "need nature", "access to nature")) mustHaves.push("nature");
-  if (inputs.beachMountain === "beach" && has("beach")) mustHaves.push("beach");
+  const mustHaves: NonNullable<ExtractedProfile["mustHaves"]> = [];
+  if (has("must be affordable", "affordability is essential", "affordability is non-negotiable")) mustHaves.push("affordable");
+  if (has("must be safe", "safety is non-negotiable", "safety is essential")) mustHaves.push("safety");
+  if (has("nature is essential", "need nature", "nature is non-negotiable")) mustHaves.push("nature");
+  if (has("beach is non-negotiable", "beach is essential", "must be near a beach", "must have beach access")) mustHaves.push("beach");
   if (mustHaves.length) inputs.mustHaves = [...new Set(mustHaves)].slice(0, 3);
 
   return { inputs, readback: buildReadback(inputs) };

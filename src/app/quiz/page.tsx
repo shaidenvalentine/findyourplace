@@ -59,19 +59,29 @@ export default function QuizPage() {
   const insight = !isMulti && typeof current === "string" ? q.options.find((o) => o.value === current)?.insight : undefined;
 
   function select(value: string) {
-    setAnswers((prev) => {
-      if (!isMulti) return { ...prev, [q.key]: value };
-      const arr = Array.isArray(prev[q.key]) ? [...(prev[q.key] as string[])] : [];
+    let nextAnswers;
+    if (!isMulti) nextAnswers = { ...answers, [q.key]: value };
+    else {
+      const arr = Array.isArray(answers[q.key]) ? [...(answers[q.key] as string[])] : [];
       const has = arr.includes(value);
       let next = has ? arr.filter((v) => v !== value) : [...arr, value];
       if (q.max && next.length > q.max) next = next.slice(next.length - q.max);
-      return { ...prev, [q.key]: next };
-    });
+      nextAnswers = { ...answers, [q.key]: next };
+    }
+    // Persist before returning from the tap, even if the visitor immediately
+    // leaves the page before React's effect has a chance to run.
+    saveQuizProgress({ idx, answers: nextAnswers });
+    setAnswers(nextAnswers);
+  }
+
+  function goToQuestion(nextIdx: number) {
+    saveQuizProgress({ idx: nextIdx, answers });
+    setIdx(nextIdx);
   }
 
   function next() {
     if (idx < QUIZ.length - 1) {
-      setIdx((i) => i + 1);
+      goToQuestion(idx + 1);
     } else {
       finish();
     }
@@ -86,8 +96,7 @@ export default function QuizPage() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (inputs as any)[question.key] = v;
     }
-    // Progress is cleared inside submit() ONLY on a successful score, so a failed attempt
-    // keeps the answers and the user can retry instead of starting the quiz over.
+    // Saved answers remain available for retries and Back from results.
     submit(inputs, "quiz");
   }
 
@@ -136,7 +145,7 @@ export default function QuizPage() {
             variant="ghost"
             size="icon"
             disabled={idx === 0 || submitting}
-            onClick={() => setIdx((i) => Math.max(0, i - 1))}
+            onClick={() => goToQuestion(Math.max(0, idx - 1))}
             aria-label="Back"
           >
             <ArrowLeft className="size-4" />

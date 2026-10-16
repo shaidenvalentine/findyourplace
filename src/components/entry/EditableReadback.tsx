@@ -19,11 +19,31 @@ type Opt = { v: string; l: string };
 
 type Field =
   | { kind: "text"; key: keyof OnboardingData; label: string; placeholder: string }
+  | { kind: "places"; key: keyof OnboardingData; label: string; placeholder: string }
   | { kind: "single"; key: keyof OnboardingData; label: string; options: Opt[] }
   | { kind: "multi"; key: keyof OnboardingData; label: string; options: Opt[]; max?: number };
 
-const FIELDS: Field[] = [
+export const PROFILE_REVIEW_FIELDS: Field[] = [
   { kind: "text", key: "currentCity", label: "Lives in", placeholder: "Your city" },
+  { kind: "places", key: "lovedPlaces", label: "Places you love", placeholder: "Places, separated by commas" },
+  { kind: "single", key: "outdoorUrban", label: "Environment", options: [
+    { v: "urban", l: "Urban" }, { v: "outdoor", l: "Outdoors" }, { v: "balanced", l: "Balanced" },
+  ] },
+  { kind: "single", key: "riskTolerance", label: "Risk tolerance", options: [
+    { v: "low", l: "Low" }, { v: "medium", l: "Medium" }, { v: "high", l: "High" },
+  ] },
+  { kind: "single", key: "gymCulture", label: "Gym culture", options: [
+    { v: "important", l: "Important" }, { v: "neutral", l: "Neutral" },
+  ] },
+  { kind: "single", key: "healthcarePriority", label: "Healthcare", options: [
+    { v: "essential", l: "Essential" }, { v: "nice", l: "Nice to have" }, { v: "low", l: "Not a priority" },
+  ] },
+  { kind: "single", key: "airportImportance", label: "Airport access", options: [
+    { v: "essential", l: "Essential" }, { v: "important", l: "Important" }, { v: "low", l: "Not a priority" },
+  ] },
+  { kind: "multi", key: "dealBreakers", label: "Avoid", options: [
+    { v: "high-crime", l: "High crime" }, { v: "expensive", l: "Expensive places" },
+  ] },
   {
     kind: "single",
     key: "lifestyleMode",
@@ -164,16 +184,19 @@ export function EditableReadback({
 
   return (
     <div className="flex flex-col gap-2">
-      {FIELDS.map((f) => {
-        if (f.kind === "text") {
-          const val = typeof value[f.key] === "string" ? (value[f.key] as string) : "";
+      {PROFILE_REVIEW_FIELDS.map((f) => {
+        if (f.kind === "text" || f.kind === "places") {
+          const raw = value[f.key];
+          const val = f.kind === "places" && Array.isArray(raw) ? raw.join(", ") : typeof raw === "string" ? raw : "";
           return (
             <div key={String(f.key)} className="rounded-lg glass px-4 py-3">
               <label className="flex items-center justify-between gap-3">
                 <span className="text-sm text-muted-foreground">{f.label}</span>
                 <input
-                  value={val}
-                  onChange={(e) => setField(f.key, e.target.value)}
+                  {...(f.kind === "places" ? { defaultValue: val } : { value: val })}
+                  onChange={(e) => { if (f.kind === "text") setField(f.key, e.target.value); }}
+                  onBlur={(e) => { if (f.kind === "places") setField(f.key,
+                    e.target.value.split(",").map(s => s.trim()).filter(Boolean).slice(0, 10)); }}
                   placeholder={f.placeholder}
                   className="min-w-0 flex-1 bg-transparent text-right text-base font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground/60 focus:outline-none sm:text-sm"
                 />

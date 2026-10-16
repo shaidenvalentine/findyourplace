@@ -1,5 +1,5 @@
 import type { OnboardingData } from "@/types/onboarding";
-import { rankLocationsV2, scoreCurrentCityV2, fitCategories } from "@/lib/match/engine";
+import { rankLocationsV2, scoreCurrentCityV2, fitCategories, fitConstraints } from "@/lib/match/engine";
 import { LOCATIONS } from "@/data/locations";
 
 export interface Location {
@@ -101,8 +101,11 @@ export function scoreLocations(locations: Location[], preferences: OnboardingDat
     totalScore: r.displayScore,
     displayScore: r.displayScore,
     categoryScores: r.categoryScores,
-    reasons: generateReasons(r.location, r.categoryScores),
-    tradeoffs: generateTradeoffs(r.location, r.categoryScores),
+    reasons: generateReasons(r.location, r.categoryScores, preferences),
+    tradeoffs: [...new Set([
+      ...fitConstraints(r.location, preferences, locations).map(f => f.reason),
+      ...generateTradeoffs(r.location, r.categoryScores),
+    ])],
     rank: r.rank,
   }));
 }
@@ -141,12 +144,13 @@ export function scoreCurrentCity(
   };
 }
 
-export function generateReasons(location: Location, categoryScores: CategoryScore[]): string[] {
+export function generateReasons(location: Location, categoryScores: CategoryScore[], preferences: OnboardingData = {}): string[] {
   const reasons: string[] = [];
   // Lead with the categories that matter MOST TO THIS USER and where the place delivers —
   // impact = fit × expressed importance (weight). This surfaces "you wanted X, and it's
   // strong here" instead of just whatever the place happens to be objectively good at.
-  const topCategories = [...categoryScores].sort((a, b) => b.score * b.weight - a.score * a.weight).slice(0, 5);
+  const topCategories = categoryScores.filter(c => c.score >= 60)
+    .sort((a, b) => b.score * b.weight - a.score * a.weight).slice(0, 5);
 
   for (const cat of topCategories) {
     switch (cat.category) {
@@ -158,7 +162,7 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
         }
         break;
       case "nature":
-        if (location.beach_access_score && location.beach_access_score > 85) {
+        if (preferences.beachMountain !== "mountains" && location.beach_access_score && location.beach_access_score > 85) {
           reasons.push("Outstanding beach access and coastal lifestyle");
         } else if (location.mountain_access_score && location.mountain_access_score > 80) {
           reasons.push("Excellent mountain access for outdoor adventures");
@@ -174,16 +178,16 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
         }
         break;
       case "career":
-        if (location.startup_ecosystem_score && location.startup_ecosystem_score > 80) {
+        if (preferences.communityVibes?.includes("startup") && location.startup_ecosystem_score && location.startup_ecosystem_score > 80) {
           reasons.push("Thriving startup and tech ecosystem");
-        } else if (location.internet_quality_score && location.internet_quality_score > 85) {
+        } else if (preferences.workStyle === "remote" && location.internet_quality_score && location.internet_quality_score > 85) {
           reasons.push("Excellent internet infrastructure for remote work");
         }
         break;
       case "cost":
-        if (location.cost_of_living_score && location.cost_of_living_score > 70) {
+        if ((preferences.budgetRange || preferences.mustHaves?.includes("affordable")) && location.cost_of_living_score && location.cost_of_living_score > 70) {
           reasons.push("Affordable cost of living with excellent value");
-        } else if (location.tax_friendliness_score && location.tax_friendliness_score > 80) {
+        } else if ((preferences.taxSensitivity === "very-sensitive" || preferences.taxSensitivity === "somewhat") && location.tax_friendliness_score && location.tax_friendliness_score > 80) {
           reasons.push("Favorable tax environment");
         }
         break;
@@ -195,7 +199,10 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
         }
         break;
       case "wellness":
-        if (location.wellness_score && location.wellness_score > 80) {
+        if ((preferences.healthcarePriority === "essential" || preferences.healthcarePriority === "nice") && (location.healthcare_score ?? 0) > 80) {
+          reasons.push("Strong healthcare rating for your medical-care priority");
+        }
+        if ((preferences.wellnessImportance === "high" || preferences.wellnessImportance === "medium" || preferences.gymCulture === "important") && location.wellness_score && location.wellness_score > 80) {
           reasons.push("Strong wellness culture with gyms, yoga, and health focus");
         }
         break;
@@ -207,15 +214,14 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
       case "culture":
         if (location.culture_openness_score && location.culture_openness_score > 80) {
           reasons.push("Open, diverse, and culturally progressive");
-        } else if (location.nightlife_score && location.nightlife_score > 80) {
-          reasons.push("Vibrant nightlife and entertainment scene");
+
         }
         break;
       case "lifestyle":
         if (cat.score > 70) {
           if (location.walkability_score && location.walkability_score > 80) {
             reasons.push("Highly walkable — daily life on foot, not behind a wheel");
-          } else if (location.nightlife_score && location.nightlife_score > 80) {
+          } else if ((preferences.noiseTolerance === "high" || preferences.mustHaves?.includes("nightlife")) && location.nightlife_score && location.nightlife_score > 80) {
             reasons.push("A lively scene with plenty going on after dark");
           } else {
             reasons.push("The everyday pace and energy fit the life you described");
@@ -226,11 +232,8 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
   }
 
   // Add tag-based reasons
-  if (location.tags?.includes("digital-nomad")) {
+  if (preferences.communityVibes?.includes("digital-nomad") && location.tags?.includes("digital-nomad")) {
     reasons.push("Established digital nomad community and coworking spaces");
-  }
-  if (location.tags?.includes("foodie")) {
-    reasons.push("World-renowned food scene and culinary culture");
   }
 
   return reasons.slice(0, 5);

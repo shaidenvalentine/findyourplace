@@ -172,9 +172,9 @@ describe("fit, not amenity-maximization", () => {
     expect(bali!.rank).toBeLessThanOrEqual(6);
   });
 
-  it("revealed preference pulls a loved place to #1 ('I always knew')", () => {
+  it("a loved place cannot displace a higher-scoring fit", () => {
     const withLoved = scoreLocations(LOCATIONS, { ...baliPerson, lovedPlaces: ["Bali"] });
-    expect(withLoved[0].location.name.toLowerCase()).toBe("bali");
+    expect(withLoved[0].totalScore).toBe(Math.max(...withLoved.map(r => r.totalScore)));
   });
 
   it("does not inject tax bias for users who aren't tax-sensitive", () => {

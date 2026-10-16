@@ -23,7 +23,7 @@ export interface QuizQuestion {
 }
 
 /**
- * Fast, high-signal quiz. Every question moves the score (see scoring.ts). Ordered
+ * Preference quiz. Answers inform scoring or the requested result format. Ordered
  * to feel like a conversation: mobility → environment → rhythm → work → money →
  * safety → wellness → travel → priorities.
  */
@@ -34,8 +34,8 @@ export const QUIZ: QuizQuestion[] = [
     subtitle: "This unlocks your annual circuit if you roam.",
     type: "single",
     options: [
-      { value: "rooted", label: "Put down roots", hint: "One home base", insight: "Got it — we'll hunt for the single best home base on Earth for you." },
-      { value: "nomadic", label: "Stay on the move", hint: "Multiple stops a year", insight: "Nice — we'll also build you a year-round circuit that chases your perfect weather." },
+      { value: "rooted", label: "Put down roots", hint: "One home base", insight: "We'll compare potential home bases using the preferences you share." },
+      { value: "nomadic", label: "Stay on the move", hint: "Multiple stops a year", insight: "We'll also suggest a seasonal circuit based on your climate preferences." },
     ],
   },
   {
@@ -43,9 +43,9 @@ export const QUIZ: QuizQuestion[] = [
     title: "Pulled toward…",
     type: "single",
     options: [
-      { value: "beach", label: "Ocean & beaches", insight: "Noted — that already reshuffles your whole top 20." },
-      { value: "mountains", label: "Mountains & trails", insight: "Noted — that already reshuffles your whole top 20." },
-      { value: "either", label: "Either, honestly", insight: "Open to both — that keeps more of the world in play for you." },
+      { value: "beach", label: "Ocean & beaches", insight: "We’ll include access to your preferred terrain in the comparison." },
+      { value: "mountains", label: "Mountains & trails", insight: "We’ll include access to your preferred terrain in the comparison." },
+      { value: "either", label: "Either, honestly", insight: "We’ll consider both beach and mountain access." },
     ],
   },
   {
@@ -53,10 +53,10 @@ export const QUIZ: QuizQuestion[] = [
     title: "Your ideal climate?",
     type: "single",
     options: [
-      { value: "tropical", label: "Tropical & warm", insight: "Warm it is — we just ruled out a lot of grey winters." },
-      { value: "mediterranean", label: "Sunny & mild", insight: "The climate most people score highest in — strong choice." },
-      { value: "temperate", label: "Four real seasons", insight: "Four seasons — that points somewhere very different from the beach crowd." },
-      { value: "cold", label: "Crisp & cool", insight: "Cool and crisp — a rarer taste, and it narrows things fast." },
+      { value: "tropical", label: "Tropical & warm", insight: "We’ll favor warmer climates in your comparison." },
+      { value: "mediterranean", label: "Sunny & mild", insight: "We’ll look for climates with milder temperatures." },
+      { value: "temperate", label: "Four real seasons", insight: "We’ll use your preference for a temperate climate." },
+      { value: "cold", label: "Crisp & cool", insight: "We’ll favor cooler climates in your comparison." },
     ],
   },
   {
@@ -141,19 +141,9 @@ export const QUIZ: QuizQuestion[] = [
  * The DEEP dive — the high-impact dimensions the quick path doesn't capture. Surfaced
  * AFTER the first result as the "sharpen your match" lever. The client only asks the
  * questions we don't already know the answer to (from the AI/IG/quick-quiz inputs), so
- * it never feels redundant. Every answer re-scores the run and climbs match confidence.
+ * it never feels redundant. Only ask dimensions supported by the matching model.
  */
 export const DEEP_QUIZ: QuizQuestion[] = [
-  {
-    key: "dailyRoutine",
-    title: "When do you come alive?",
-    type: "single",
-    options: [
-      { value: "early-bird", label: "Early mornings" },
-      { value: "balanced", label: "Middle of the day" },
-      { value: "night-owl", label: "Late nights" },
-    ],
-  },
   {
     key: "outdoorUrban",
     title: "City energy or open space?",
@@ -222,28 +212,6 @@ export const DEEP_QUIZ: QuizQuestion[] = [
       { value: "high", label: "Throw me in" },
       { value: "medium", label: "Calculated" },
       { value: "low", label: "I like stability" },
-    ],
-  },
-  {
-    key: "familyProximity",
-    title: "Staying close to family?",
-    type: "single",
-    options: [
-      { value: "close", label: "Keep them close" },
-      { value: "flexible", label: "Flexible" },
-      { value: "far", label: "Distance is fine" },
-    ],
-  },
-  {
-    key: "industries",
-    title: "What's your field?",
-    subtitle: "Pick any that fit.",
-    type: "multi",
-    options: [
-      { value: "tech", label: "Tech" },
-      { value: "creative", label: "Creative" },
-      { value: "finance", label: "Finance" },
-      { value: "other", label: "Something else" },
     ],
   },
   {

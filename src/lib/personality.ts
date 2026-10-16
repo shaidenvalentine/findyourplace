@@ -29,7 +29,7 @@ export function buildPersonalityRead(p: OnboardingData): PersonalityRead {
 
   return {
     archetype,
-    blurb: blurbFor(archetype, p),
+    blurb: blurbFor(p),
     traits: traits.slice(0, 6),
   };
 }
@@ -41,19 +41,21 @@ function pickArchetype(p: OnboardingData): string {
   if (p.safetyPriority === "top-priority" && p.budgetRange === "luxury") return "The Settled Cosmopolitan";
   if (p.beachMountain === "beach") return "The Coastal Romantic";
   if (p.beachMountain === "mountains") return "The Highland Stoic";
-  if (p.workStyle === "remote") return "The Anchored Remote";
+  if (p.workStyle === "remote") return p.lifestyleMode === "rooted" ? "The Anchored Remote" : "The Remote Explorer";
   return "The Open Explorer";
 }
 
-function blurbFor(archetype: string, p: OnboardingData): string {
+function blurbFor(p: OnboardingData): string {
   const climate = p.preferredClimate ? `${p.preferredClimate} air` : "the right weather";
   const pace =
     p.noiseTolerance === "low"
       ? "a slower, quieter rhythm"
       : p.noiseTolerance === "high"
         ? "energy, nightlife, and people around you"
-        : "a balanced day with room to breathe";
-  return `You read as ${archetype.replace(/^The /, "").toLowerCase()}: someone drawn to ${climate} and ${pace}. We weighted your match toward the things you said you can't live without — and away from your deal-breakers.`;
+        : p.noiseTolerance === "medium" ? "a balanced day with room to breathe" : null;
+  const preferences = [p.preferredClimate ? climate : null, pace].filter(Boolean);
+  const summary = preferences.length ? `Your answers point toward ${preferences.join(" and ")}. ` : "";
+  return `${summary}Your ranking uses the preferences you've shared. Review the details and trade-offs before deciding whether a place suits you.`;
 }
 
 function cap(s: string): string {

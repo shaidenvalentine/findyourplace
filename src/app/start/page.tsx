@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
@@ -9,13 +9,23 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { saveDraft, loadDraft } from "@/lib/draft";
 import { track } from "@/lib/analytics";
-import { ArrowRight, Sparkles, Compass, MapPin, PenLine } from "lucide-react";
+import { ArrowRight, Sparkles, Compass, MapPin, PenLine, Loader2 } from "lucide-react";
 
 export default function StartPage() {
   const router = useRouter();
   const [city, setCity] = useState("");
   const [loved, setLoved] = useState("");
   const [step, setStep] = useState<"city" | "loved" | "path">("city");
+  const [navigating, startNavigation] = useTransition();
+
+  // Warm the entry pages while the visitor answers the optional places question.
+  // These cards use buttons, so they do not get Link's automatic prefetching.
+  useEffect(() => {
+    if (step === "city") return;
+    router.prefetch("/start/ai");
+    router.prefetch("/start/words");
+    router.prefetch("/quiz");
+  }, [router, step]);
 
   // Meta "ViewContent" — funnel entry. This is the page ads point to, so it marks the
   // top of the measured quiz funnel for optimization + cost-per-result reporting.
@@ -43,7 +53,7 @@ export default function StartPage() {
     if (city.trim()) saveDraft({ currentCity: city.trim() });
     else if (!loadDraft().currentCity) saveDraft({ currentCity: "" });
     const route = path === "ai" ? "/start/ai" : path === "words" ? "/start/words" : "/quiz";
-    router.push(route);
+    startNavigation(() => router.push(route));
   }
 
   return (
@@ -139,9 +149,16 @@ export default function StartPage() {
               How should we get to know you?
             </h1>
             <p className="mt-2 text-muted-foreground">All three lead to the same scored result.</p>
+            {navigating && (
+              <p role="status" className="mt-3 flex items-center gap-2 text-sm text-primary">
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                Opening your next step…
+              </p>
+            )}
 
             <div className="mt-6 flex flex-col gap-4">
               <button
+                disabled={navigating}
                 onClick={() => choose("ai")}
                 className="group rounded-2xl border border-primary/40 bg-card p-5 text-left transition-all hover:border-primary active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
@@ -162,6 +179,7 @@ export default function StartPage() {
               </button>
 
               <button
+                disabled={navigating}
                 onClick={() => choose("words")}
                 className="group rounded-2xl glass p-5 text-left transition-all hover:border-accent/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
@@ -181,6 +199,7 @@ export default function StartPage() {
               </button>
 
               <button
+                disabled={navigating}
                 onClick={() => choose("quiz")}
                 className="group rounded-2xl glass p-5 text-left transition-all hover:border-secondary/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
@@ -200,6 +219,7 @@ export default function StartPage() {
             </div>
 
             <button
+              disabled={navigating}
               onClick={() => setStep("loved")}
               className="mt-6 inline-flex min-h-11 items-center justify-center text-center text-sm text-muted-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
             >
