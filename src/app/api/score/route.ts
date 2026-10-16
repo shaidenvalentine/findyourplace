@@ -6,10 +6,7 @@ import { putRun } from "@/lib/server/runStore";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getAttributedCreator } from "@/lib/creators/attribution";
 import { getCreatorStore } from "@/lib/creators/store";
-import type { RunSource } from "@/lib/run";
-import type { OnboardingData } from "@/types/onboarding";
-
-const SOURCES: RunSource[] = ["quiz", "ai-profile", "words"];
+import { scoreRequestSchema } from "@/lib/scoringRequestSchema";
 
 /**
  * Authoritative scoring endpoint. Runs the deterministic engine server-side so the
@@ -18,12 +15,15 @@ const SOURCES: RunSource[] = ["quiz", "ai-profile", "words"];
  * never sent until a server-verified unlock.
  */
 export async function POST(req: NextRequest) {
-  let body: { inputs?: OnboardingData; source?: RunSource };
+  let body: unknown;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
+
+  const parsed = scoreRequestSchema.safeParse(body);
+  if (!parsed.success) return NextResponse.json({ error: "Invalid scoring inputs" }, { status: 422 });
 
   if (LOCATIONS.length === 0) {
     return NextResponse.json({ error: "No locations to score" }, { status: 500 });
@@ -32,8 +32,8 @@ export async function POST(req: NextRequest) {
   const run = buildScoredRun({
     runId: crypto.randomUUID(),
     createdAt: Date.now(),
-    inputs: body.inputs ?? {},
-    source: body.source && SOURCES.includes(body.source) ? body.source : "quiz",
+    inputs: parsed.data.inputs,
+    source: parsed.data.source,
   });
 
   // Tag the run with the referring creator (if attribution cookie is set), and log the

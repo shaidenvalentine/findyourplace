@@ -1,0 +1,54 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+const m = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/server/runStore", () => ({ getRun: m.get, putRun: m.put }));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseAdmin: () => null }));
+vi.mock("@/lib/creators/attribution", () => ({ getAttributedCreator: async () => null }));
+vi.mock("@/lib/creators/store", () => ({ getCreatorStore: vi.fn() }));
+import { POST as score } from "./route";
+import { POST as refine } from "../refine/route";
+import { buildScoredRun } from "@/lib/buildRun";
+
+const runId = "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd";
+const request = (value: unknown) => new NextRequest("http://localhost/api/test", { method: "POST", body: JSON.stringify(value) });
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.get.mockResolvedValue(buildScoredRun({ runId, createdAt: 1, inputs: { currentCity: "Bali", workStyle: "remote" }, source: "quiz" }));
+});
+
+it.each([null, [], { inputs: "text" }, { inputs: { lovedPlaces: "Bali" } }, { inputs: { currentCity: {} } }, { inputs: { budgetRange: "invented" } }])("rejects malformed score input without saving: %j", async body => {
+  expect((await score(request(body))).status).toBe(422);
+  expect(m.put).not.toHaveBeenCalled();
+});
+
+it.each([null, {}, { runId: "" }, { runId, additionalInputs: { mustHaves: 3 } }])("rejects malformed refinement before reading or saving: %j", async body => {
+  expect((await refine(request(body))).status).toBe(422);
+  expect(m.get).not.toHaveBeenCalled();
+  expect(m.put).not.toHaveBeenCalled();
+});
+
+it("strips raw profile prose and client entitlement fields before saving a new run", async () => {
+  const response = await score(request({ inputs: { currentCity: "Bali", workStyle: "remote", chatgptReflection: "PRIVATE RAW PROFILE", unlocked: true }, source: "words" }));
+  expect(response.status).toBe(200);
+  expect(m.put.mock.calls[0][0].inputs).toEqual({ currentCity: "Bali", workStyle: "remote" });
+  expect(JSON.stringify(await response.json())).not.toContain("PRIVATE RAW PROFILE");
+});
+
+it("refines supported answers without saving unrelated raw text", async () => {
+  const response = await refine(request({ runId, additionalInputs: { healthcarePriority: "essential", profileText: "PRIVATE RAW PROFILE" } }));
+  expect(response.status).toBe(200);
+  expect(m.put.mock.calls[0][0].inputs).toEqual({ currentCity: "Bali", workStyle: "remote", healthcarePriority: "essential" });
+  expect(m.put.mock.calls[0][0].runId).toBe(runId);
+});
+
+it("accepts every option currently offered by the quiz and refinement UI", async () => {
+  const { QUIZ, DEEP_QUIZ } = await import("@/lib/quiz");
+  const { scoringInputsSchema } = await import("@/lib/scoringRequestSchema");
+  for (const question of [...QUIZ, ...DEEP_QUIZ]) {
+    for (const option of question.options) {
+      const inputs = { [question.key]: question.type === "multi" ? [option.value] : option.value };
+      expect(scoringInputsSchema.parse(inputs)).toEqual(inputs);
+    }
+  }
+});

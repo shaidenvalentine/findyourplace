@@ -3,6 +3,7 @@ import { buildScoredRun } from "@/lib/buildRun";
 import { toFreeRun } from "@/lib/run";
 import { getRun, putRun } from "@/lib/server/runStore";
 import type { OnboardingData } from "@/types/onboarding";
+import { refineRequestSchema } from "@/lib/scoringRequestSchema";
 
 /**
  * Re-scores an existing run with additional deep-quiz answers. Merges the new inputs,
@@ -11,14 +12,17 @@ import type { OnboardingData } from "@/types/onboarding";
  * gate. Unlock state lives in a separate ledger and is preserved across refinement.
  */
 export async function POST(req: NextRequest) {
-  let body: { runId?: string; additionalInputs?: OnboardingData; inputs?: OnboardingData };
+  let raw: unknown;
   try {
-    body = await req.json();
+    raw = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const runId = body.runId ?? "";
+  const parsed = refineRequestSchema.safeParse(raw);
+  if (!parsed.success) return NextResponse.json({ error: "Invalid refinement inputs" }, { status: 422 });
+  const body = parsed.data;
+  const runId = body.runId;
   let existing = await getRun(runId);
 
   // Cold-lambda / no-DB fallback: rebuild from the client's cached inputs so refine never
