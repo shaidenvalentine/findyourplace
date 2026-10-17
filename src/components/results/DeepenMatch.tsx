@@ -23,7 +23,7 @@ export function DeepenMatch({ free, onRefined }: { free: FreeRun; onRefined: (up
   const [idx, setIdx] = useState(0);
   const [pending, setPending] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
 
   const remaining = DEEP_QUIZ.filter((q) => !hasVal(free.inputs, q.key));
   const answered = DEEP_QUIZ.length - remaining.length;
@@ -39,7 +39,7 @@ export function DeepenMatch({ free, onRefined }: { free: FreeRun; onRefined: (up
 
   async function commit(q: QuizQuestion, value: string | string[]) {
     setBusy(true);
-    setErr(false);
+    setErr(null);
     try {
       const res = await fetch("/api/refine", {
         method: "POST",
@@ -47,6 +47,13 @@ export function DeepenMatch({ free, onRefined }: { free: FreeRun; onRefined: (up
         // Send cached inputs so any server instance can rebuild the run — no silent 404s.
         body: JSON.stringify({ runId: free.runId, inputs: free.inputs, additionalInputs: { [q.key]: value } }),
       });
+      if (res.status === 422) {
+        const data: unknown = await res.json();
+        const message = data && typeof data === "object" && "error" in data && typeof data.error === "string"
+          ? data.error : "Check your preferences and try again.";
+        setErr(message);
+        return; // Preserve the current answer and result until validation succeeds.
+      }
       if (!res.ok) throw new Error("refine failed");
       const { free: updated } = (await res.json()) as { free: FreeRun };
       saveRunLocal(updated);
@@ -56,7 +63,7 @@ export function DeepenMatch({ free, onRefined }: { free: FreeRun; onRefined: (up
       if (idx + 1 >= queue.length) setExpanded(false);
       else setIdx((i) => i + 1);
     } catch {
-      setErr(true); // keep the question up so the user can retry the tap
+      setErr("That didn't go through \u2014 tap your answer again."); // keep the question up so the user can retry the tap
     } finally {
       setBusy(false);
     }
@@ -152,8 +159,8 @@ export function DeepenMatch({ free, onRefined }: { free: FreeRun; onRefined: (up
             </p>
           )}
           {err && (
-            <p className="mt-2 text-center text-xs text-destructive">
-              That didn&apos;t go through — tap your answer again.
+            <p role="alert" className="mt-2 text-center text-xs text-destructive">
+              {err}
             </p>
           )}
         </div>

@@ -25,12 +25,12 @@ export function TaxProfile({ free, onRefined }: { free: FreeRun; onRefined: (u: 
   const [usCitizen, setUsCitizen] = useState(Boolean(free.inputs.isUsCitizen));
   const [investor, setInvestor] = useState(Boolean(free.inputs.hasInvestmentIncome));
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
 
   async function submit() {
     if (!band || !country.trim()) return;
     setBusy(true);
-    setErr(false);
+    setErr(null);
     try {
       const res = await fetch("/api/refine", {
         method: "POST",
@@ -47,13 +47,20 @@ export function TaxProfile({ free, onRefined }: { free: FreeRun; onRefined: (u: 
           },
         }),
       });
+      if (res.status === 422) {
+        const data: unknown = await res.json();
+        const message = data && typeof data === "object" && "error" in data && typeof data.error === "string"
+          ? data.error : "Check your preferences and try again.";
+        setErr(message);
+        return; // Preserve the current answer and result until validation succeeds.
+      }
       if (!res.ok) throw new Error("refine failed");
       const { free: updated } = (await res.json()) as { free: FreeRun };
       saveRunLocal(updated);
       onRefined(updated);
       setEditing(false);
     } catch {
-      setErr(true);
+      setErr("Couldn't load that just now \u2014 please try again.");
     } finally {
       setBusy(false);
     }
@@ -100,8 +107,8 @@ export function TaxProfile({ free, onRefined }: { free: FreeRun; onRefined: (u: 
               See my tax picture
             </Button>
             {err && (
-              <p className="text-center text-xs text-destructive">
-                Couldn&apos;t crunch that just now — tap to try again.
+              <p role="alert" className="text-center text-xs text-destructive">
+                {err}
               </p>
             )}
             <p className="text-[11px] text-muted-foreground">
