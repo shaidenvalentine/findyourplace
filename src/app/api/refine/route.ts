@@ -3,6 +3,7 @@ import { buildScoredRun } from "@/lib/buildRun";
 import { toFreeRun } from "@/lib/run";
 import { getRun, putRun } from "@/lib/server/runStore";
 import type { OnboardingData } from "@/types/onboarding";
+import { hasScoringPreferences } from "@/lib/match/engine";
 import { refineRequestSchema } from "@/lib/scoringRequestSchema";
 
 /**
@@ -23,28 +24,26 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid refinement inputs" }, { status: 422 });
   const body = parsed.data;
   const runId = body.runId;
-  let existing = await getRun(runId);
-
-  // Cold-lambda / no-DB fallback: rebuild from the client's cached inputs so refine never
-  // dead-ends the way the other routes already guard against.
-  if (!existing && body.inputs) {
-    existing = buildScoredRun({ runId, createdAt: Date.now(), inputs: body.inputs, source: "quiz" });
-  }
-  if (!existing) {
+  const existing = await getRun(runId);
+  if (!existing && !body.inputs) {
     return NextResponse.json({ error: "Run not found" }, { status: 404 });
   }
 
-  // Merge: keep the original currentCity if the patch doesn't include one.
-  const mergedInputs: OnboardingData = { ...existing.inputs, ...(body.additionalInputs ?? {}) };
-  if (!mergedInputs.currentCity && existing.currentCity) mergedInputs.currentCity = existing.currentCity;
+  // Validate the merged preferences before building or overwriting any result.
+  // A cache-only recovery may gain its first scoring signal in this refinement.
+  const mergedInputs: OnboardingData = { ...(existing?.inputs ?? body.inputs), ...body.additionalInputs };
+  if (!mergedInputs.currentCity && existing?.currentCity) mergedInputs.currentCity = existing.currentCity;
+  if (!hasScoringPreferences(mergedInputs)) {
+    return NextResponse.json({ error: "Add a preference such as climate, budget, community or healthcare before refining your matches." }, { status: 422 });
+  }
 
   const updated = buildScoredRun({
-    runId: existing.runId,
-    createdAt: existing.createdAt,
+    runId,
+    createdAt: existing?.createdAt ?? Date.now(),
     inputs: mergedInputs,
-    source: existing.source,
+    source: existing?.source ?? "quiz",
   });
-  updated.creatorId = existing.creatorId;
+  updated.creatorId = existing?.creatorId;
 
   await putRun(updated);
   return NextResponse.json({ free: toFreeRun(updated) });

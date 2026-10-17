@@ -5,6 +5,7 @@ import { buildScoredRun } from "@/lib/buildRun";
 import { PRICE_CENTS, CURRENCY, activePaymentProvider } from "@/lib/pricing";
 import { createLemonCheckout } from "@/lib/server/lemonsqueezy";
 import { LOCATION_COUNT } from "@/data/locations";
+import { hasScoringPreferences } from "@/lib/match/engine";
 import { checkoutRequestSchema } from "@/lib/scoringRequestSchema";
 
 /**
@@ -39,6 +40,9 @@ export async function POST(req: NextRequest) {
   try {
     if (!(await getRun(runId))) {
       if (body.inputs) {
+        if (!hasScoringPreferences(body.inputs)) {
+          return NextResponse.json({ error: "Add a scoring preference before unlocking your matches." }, { status: 422 });
+        }
         await putRun(buildScoredRun({ runId, createdAt: Date.now(), inputs: body.inputs, source: "quiz" }));
       } else {
         return NextResponse.json({ error: "Run not found" }, { status: 404 });

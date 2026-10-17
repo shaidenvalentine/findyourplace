@@ -59,3 +59,24 @@ it.each([{}, { currentCity: "Bali" }, { lifestyleMode: "rooted", lovedPlaces: ["
   expect((await response.json()).error).toContain("preference");
   expect(m.put).not.toHaveBeenCalled();
 });
+
+it("rejects preference-free refinement reconstruction without saving", async () => {
+  m.get.mockResolvedValue(undefined);
+  const response = await refine(request({ runId, inputs: { currentCity: "Bali" } }));
+  expect(response.status).toBe(422);
+  expect(m.put).not.toHaveBeenCalled();
+});
+
+it("accepts a new scoring preference supplied with refinement reconstruction", async () => {
+  m.get.mockResolvedValue(undefined);
+  const response = await refine(request({ runId, inputs: { currentCity: "Bali" }, additionalInputs: { healthcarePriority: "essential" } }));
+  expect(response.status).toBe(200);
+  expect(m.put.mock.calls[0][0].inputs.healthcarePriority).toBe("essential");
+});
+
+it("does not overwrite an existing ranking when refinement removes its last scoring preference", async () => {
+  m.get.mockResolvedValue(buildScoredRun({ runId, createdAt: 1, inputs: { healthcarePriority: "essential" }, source: "quiz" }));
+  const response = await refine(request({ runId, additionalInputs: { healthcarePriority: "low" } }));
+  expect(response.status).toBe(422);
+  expect(m.put).not.toHaveBeenCalled();
+});

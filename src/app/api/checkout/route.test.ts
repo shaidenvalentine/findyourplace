@@ -8,7 +8,7 @@ vi.mock("@/lib/pricing", () => ({ activePaymentProvider: m.provider, PRICE_CENTS
 vi.mock("@/lib/server/lemonsqueezy", () => ({ createLemonCheckout: m.checkout }));
 vi.mock("@/lib/buildRun", () => ({ buildScoredRun: m.build }));
 import { POST } from "./route";
-const request = () => new NextRequest("https://findyourplace.app/api/checkout", { method: "POST", body: JSON.stringify({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd", inputs: {} }) });
+const request = () => new NextRequest("https://findyourplace.app/api/checkout", { method: "POST", body: JSON.stringify({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd", inputs: { workStyle: "remote" } }) });
 beforeEach(() => {
   vi.resetAllMocks(); m.provider.mockReturnValue("lemonsqueezy"); m.db.mockReturnValue({});
   m.get.mockResolvedValue({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd" }); m.checkout.mockResolvedValue("https://checkout.example/test");
@@ -67,4 +67,15 @@ it("allows a persisted run to check out without the browser's cached inputs", as
   expect(response.status).toBe(200);
   expect(m.build).not.toHaveBeenCalled();
   expect(m.checkout).toHaveBeenCalledOnce();
+});
+
+it("does not sell a reconstructed ranking without any scoring preferences", async () => {
+  m.get.mockResolvedValue(undefined);
+  const response = await POST(new NextRequest("https://findyourplace.app/api/checkout", {
+    method: "POST", body: JSON.stringify({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd", inputs: { currentCity: "Bali" } }),
+  }));
+  expect(response.status).toBe(422);
+  expect(m.build).not.toHaveBeenCalled();
+  expect(m.put).not.toHaveBeenCalled();
+  expect(m.checkout).not.toHaveBeenCalled();
 });
