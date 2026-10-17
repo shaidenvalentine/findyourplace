@@ -8,10 +8,10 @@ vi.mock("@/lib/pricing", () => ({ activePaymentProvider: m.provider, PRICE_CENTS
 vi.mock("@/lib/server/lemonsqueezy", () => ({ createLemonCheckout: m.checkout }));
 vi.mock("@/lib/buildRun", () => ({ buildScoredRun: m.build }));
 import { POST } from "./route";
-const request = () => new NextRequest("https://findyourplace.app/api/checkout", { method: "POST", body: JSON.stringify({ runId: "test-run", inputs: {} }) });
+const request = () => new NextRequest("https://findyourplace.app/api/checkout", { method: "POST", body: JSON.stringify({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd", inputs: {} }) });
 beforeEach(() => {
   vi.resetAllMocks(); m.provider.mockReturnValue("lemonsqueezy"); m.db.mockReturnValue({});
-  m.get.mockResolvedValue({ runId: "test-run" }); m.checkout.mockResolvedValue("https://checkout.example/test");
+  m.get.mockResolvedValue({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd" }); m.checkout.mockResolvedValue("https://checkout.example/test");
 });
 afterEach(() => vi.unstubAllEnvs());
 it("blocks real checkout without durable storage", async () => {
@@ -36,9 +36,35 @@ it("disables production dev checkout", async () => {
 it("ignores a forged Origin when creating the private return link", async () => {
   await POST(new NextRequest("https://findyourplace.app/api/checkout", {
     method: "POST", headers: { origin: "https://attacker.example" },
-    body: JSON.stringify({ runId: "test-run" }),
+    body: JSON.stringify({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd" }),
   }));
   expect(m.checkout).toHaveBeenCalledWith(expect.objectContaining({
-    redirectUrl: "https://findyourplace.app/results/test-run?unlocked=1",
+    redirectUrl: "https://findyourplace.app/results/bb79dd74-80f9-4053-8bf0-85b8eea6a1cd?unlocked=1",
   }));
+});
+
+it.each([null, {}, { runId: "../private" }, { runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd", email: "not-an-email" }, { runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd", inputs: { lovedPlaces: "Bali" } }])("rejects invalid checkout input before storage or payment calls: %j", async body => {
+  const response = await POST(new NextRequest("https://findyourplace.app/api/checkout", { method: "POST", body: JSON.stringify(body) }));
+  expect(response.status).toBe(422);
+  expect(m.get).not.toHaveBeenCalled();
+  expect(m.put).not.toHaveBeenCalled();
+  expect(m.checkout).not.toHaveBeenCalled();
+});
+
+it("strips raw profile text before rebuilding checkout results", async () => {
+  m.get.mockResolvedValue(undefined);
+  const response = await POST(new NextRequest("https://findyourplace.app/api/checkout", {
+    method: "POST", body: JSON.stringify({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd", inputs: { workStyle: "remote", chatgptReflection: "PRIVATE BIOGRAPHY", unlocked: true } }),
+  }));
+  expect(response.status).toBe(200);
+  expect(m.build).toHaveBeenCalledWith(expect.objectContaining({ inputs: { workStyle: "remote" } }));
+});
+
+it("allows a persisted run to check out without the browser's cached inputs", async () => {
+  const response = await POST(new NextRequest("https://findyourplace.app/api/checkout", {
+    method: "POST", body: JSON.stringify({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd", email: "synthetic@example.com", inputs: null }),
+  }));
+  expect(response.status).toBe(200);
+  expect(m.build).not.toHaveBeenCalled();
+  expect(m.checkout).toHaveBeenCalledOnce();
 });

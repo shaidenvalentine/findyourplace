@@ -27,3 +27,10 @@ export const refineRequestSchema = z.object({
   inputs: scoringInputsSchema.optional(),
   additionalInputs: scoringInputsSchema.optional().default({}),
 });
+
+export const checkoutRequestSchema = z.object({
+  runId: z.uuid(),
+  email: z.email().max(254).optional(),
+  // The paywall sends null when its local result cache is unavailable.
+  inputs: scoringInputsSchema.nullish(),
+});

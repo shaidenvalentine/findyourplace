@@ -5,7 +5,7 @@ import { buildScoredRun } from "@/lib/buildRun";
 import { PRICE_CENTS, CURRENCY, activePaymentProvider } from "@/lib/pricing";
 import { createLemonCheckout } from "@/lib/server/lemonsqueezy";
 import { LOCATION_COUNT } from "@/data/locations";
-import type { OnboardingData } from "@/types/onboarding";
+import { checkoutRequestSchema } from "@/lib/scoringRequestSchema";
 
 /**
  * Starts the one-time unlock checkout. The active rail is chosen by config
@@ -20,13 +20,16 @@ import type { OnboardingData } from "@/types/onboarding";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
-  let body: { runId?: string; email?: string; inputs?: OnboardingData };
+  let raw: unknown;
   try {
-    body = await req.json();
+    raw = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  const runId = body.runId ?? "";
+  const parsed = checkoutRequestSchema.safeParse(raw);
+  if (!parsed.success) return NextResponse.json({ error: "Invalid checkout inputs" }, { status: 422 });
+  const body = parsed.data;
+  const runId = body.runId;
   const provider = activePaymentProvider();
   if ((provider !== "dev" && !getSupabaseAdmin()) ||
       (provider === "dev" && process.env.NODE_ENV === "production")) {
