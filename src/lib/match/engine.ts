@@ -171,6 +171,12 @@ function buildIdeal(p: OnboardingData): Ideal {
   return ideal;
 }
 
+/** A city name or familiarity alone cannot support a personalized fit ranking. */
+export function hasScoringPreferences(p: OnboardingData): boolean {
+  return Object.values(buildIdeal(p)).some(category => category.want > 0)
+    || Boolean(p.dealBreakers?.some(value => value === "high-crime" || value === "expensive"));
+}
+
 // ── Place attribute extraction per category (0..100, imputed). ───────────────────────────
 function placeAttrs(loc: Location, p: OnboardingData, locations: Location[]): Record<string, number> {
   const f = (k: (typeof AGG_FIELDS)[number], prior: number) => field(loc, k, prior, locations);

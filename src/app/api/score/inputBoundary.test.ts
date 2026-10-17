@@ -52,3 +52,10 @@ it("accepts every option currently offered by the quiz and refinement UI", async
     }
   }
 });
+
+it.each([{}, { currentCity: "Bali" }, { lifestyleMode: "rooted", lovedPlaces: ["Bali"] }, { taxSensitivity: "not-sensitive", healthcarePriority: "low" }])("does not create a generic neutral ranking without scoring preferences: %j", async inputs => {
+  const response = await score(request({ inputs, source: "words" }));
+  expect(response.status).toBe(422);
+  expect((await response.json()).error).toContain("preference");
+  expect(m.put).not.toHaveBeenCalled();
+});

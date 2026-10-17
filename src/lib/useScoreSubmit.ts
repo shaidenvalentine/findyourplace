@@ -25,6 +25,12 @@ export function useScoreSubmit() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ inputs, source }),
       });
+      if (res.status === 422) {
+        const body = await res.json();
+        setError(typeof body.error === "string" ? body.error : "Please check your preferences and try again.");
+        setSubmitting(false);
+        return;
+      }
       if (!res.ok) throw new Error(`http_${res.status}`);
       ({ runId, free } = (await res.json()) as { runId: string; free: FreeRun });
     } catch {

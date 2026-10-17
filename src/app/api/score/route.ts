@@ -6,6 +6,7 @@ import { putRun } from "@/lib/server/runStore";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getAttributedCreator } from "@/lib/creators/attribution";
 import { getCreatorStore } from "@/lib/creators/store";
+import { hasScoringPreferences } from "@/lib/match/engine";
 import { scoreRequestSchema } from "@/lib/scoringRequestSchema";
 
 /**
@@ -24,6 +25,10 @@ export async function POST(req: NextRequest) {
 
   const parsed = scoreRequestSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid scoring inputs" }, { status: 422 });
+
+  if (!hasScoringPreferences(parsed.data.inputs)) {
+    return NextResponse.json({ error: "Add a preference such as climate, budget, community or healthcare before finding your matches." }, { status: 422 });
+  }
 
   if (LOCATIONS.length === 0) {
     return NextResponse.json({ error: "No locations to score" }, { status: 500 });
