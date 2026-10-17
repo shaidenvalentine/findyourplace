@@ -187,9 +187,9 @@ function placeAttrs(loc: Location, p: OnboardingData, locations: Location[]): Re
   // nature: pick the terrain the user cares about; else overall outdoor.
   let nature = f("outdoor_score", 55);
   if (p.mustHaves?.includes("beach")) nature = f("beach_access_score", 40);
-  else if (p.beachMountain === "beach") nature = Math.max(f("beach_access_score", 40), (nature + f("beach_access_score", 40)) / 2);
-  else if (p.beachMountain === "mountains") nature = Math.max(f("mountain_access_score", 40), (nature + f("mountain_access_score", 40)) / 2);
-  else if (p.beachMountain === "either") nature = Math.max(f("beach_access_score", 40), f("mountain_access_score", 40), f("outdoor_score", 55));
+  else if (p.beachMountain === "beach") nature = f("beach_access_score", 40);
+  else if (p.beachMountain === "mountains") nature = f("mountain_access_score", 40);
+  else if (p.beachMountain === "either") nature = Math.max(f("beach_access_score", 40), f("mountain_access_score", 40));
 
   const community = clamp(0.5 * f("community_score", 55) + 0.25 * f("english_friendliness_score", 60) + 0.25 * f("culture_openness_score", 60)
     + (loc.tags?.includes("digital-nomad") && (p.communityVibes?.includes("digital-nomad")) ? 12 : 0)

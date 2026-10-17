@@ -550,14 +550,14 @@ exports[`scoreLocations is deterministic and well-formed > mountains / cold top-
     "score": 91,
   },
   {
-    "country": "Argentina",
-    "name": "Bariloche",
+    "country": "Slovenia",
+    "name": "Lake Bled",
     "rank": 4,
     "score": 91,
   },
   {
-    "country": "Slovenia",
-    "name": "Lake Bled",
+    "country": "Argentina",
+    "name": "Bariloche",
     "rank": 5,
     "score": 91,
   },
