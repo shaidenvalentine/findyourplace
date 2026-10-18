@@ -11,7 +11,8 @@ import { Sparkles, ArrowRight, Loader2, Check, Gauge } from "lucide-react";
 function hasVal(inputs: OnboardingData, key: keyof OnboardingData): boolean {
   const v = inputs[key];
   if (v === undefined || v === null) return false;
-  if (Array.isArray(v)) return v.length > 0;
+  // An explicit empty selection means none apply; undefined means unanswered.
+  if (Array.isArray(v)) return true;
   if (typeof v === "string") return v.trim() !== "";
   return true;
 }
@@ -141,6 +142,11 @@ export function DeepenMatch({ free, onRefined }: { free: FreeRun; onRefined: (up
                 />
               );
             })}
+            {q.type === "multi" && (
+              <Button variant="outline" disabled={busy} onClick={() => commit(q, [])}>
+                None of these
+              </Button>
+            )}
           </div>
           {q.type === "multi" && (
             <Button

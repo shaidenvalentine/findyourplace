@@ -53,7 +53,7 @@ export default function QuizPage() {
   const current = answers[q.key as string];
   const isMulti = q.type === "multi";
   const selectedArr = Array.isArray(current) ? current : current ? [current] : [];
-  const canAdvance = isMulti ? selectedArr.length > 0 : Boolean(current);
+  const canAdvance = isMulti ? Array.isArray(current) : Boolean(current);
   const progress = ((idx + (canAdvance ? 1 : 0)) / QUIZ.length) * 100;
   // Mid-quiz dopamine: the reactive line for the currently picked single-select option.
   const insight = !isMulti && typeof current === "string" ? q.options.find((o) => o.value === current)?.insight : undefined;
@@ -127,6 +127,17 @@ export default function QuizPage() {
                 onClick={() => select(opt.value)}
               />
             ))}
+            {isMulti && (
+              <OptionButton
+                label="None of these"
+                selected={Array.isArray(current) && current.length === 0}
+                onClick={() => {
+                  const nextAnswers = { ...answers, [q.key]: [] };
+                  saveQuizProgress({ idx, answers: nextAnswers });
+                  setAnswers(nextAnswers);
+                }}
+              />
+            )}
           </div>
 
           {insight && (

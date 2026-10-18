@@ -20,3 +20,10 @@ it("does not present an uncalibrated confidence percentage at the paywall", () =
   expect(html.replace(/<[^>]*>/g, "")).not.toContain("98%");
   expect(html).not.toContain("confidence");
 });
+
+it("counts an explicit empty deal-breaker answer as complete", () => {
+  const free = { inputs: { dealBreakers: [] }, confidence: 0 } as unknown as FreeRun;
+  const html = renderToStaticMarkup(createElement(DeepenMatch, { free, onRefined: () => {} }));
+  expect(html).toContain('width:13%');
+  expect(html).toContain("Answer 7 more");
+});
