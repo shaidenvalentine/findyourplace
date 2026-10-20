@@ -185,7 +185,7 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
         }
         break;
       case "cost":
-        if ((preferences.budgetRange || preferences.mustHaves?.includes("affordable")) && location.cost_of_living_score && location.cost_of_living_score > 70) {
+        if ((preferences.budgetRange === "budget" || preferences.budgetRange === "mid-range" || preferences.mustHaves?.includes("affordable")) && location.cost_of_living_score && location.cost_of_living_score > 70) {
           reasons.push("Affordable cost of living with excellent value");
         } else if ((preferences.taxSensitivity === "very-sensitive" || preferences.taxSensitivity === "somewhat") && location.tax_friendliness_score && location.tax_friendliness_score > 80) {
           reasons.push("Favorable tax environment");

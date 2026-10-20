@@ -134,7 +134,6 @@ function buildIdeal(p: OnboardingData): Ideal {
   // Cost — only as strong as the user signals; tax folds in ONLY if tax-sensitive.
   if (p.budgetRange === "budget" || p.mustHaves?.includes("affordable")) ideal.cost.want = 1.2;
   else if (p.budgetRange === "mid-range") ideal.cost.want = 0.7;
-  else if (p.budgetRange === "luxury") ideal.cost.want = 0.2;
   else if (p.taxSensitivity === "very-sensitive") ideal.cost.want = 1;
   else if (p.taxSensitivity === "somewhat") ideal.cost.want = 0.5;
 
@@ -204,7 +203,7 @@ function placeAttrs(loc: Location, p: OnboardingData, locations: Location[]): Re
   // cost: affordability; fold tax friendliness in ONLY for tax-sensitive users.
   let cost = (f("cost_of_living_score", 50) + f("rent_score", 50)) / 2;
   // An omitted budget is not evidence that cheaper living is preferred.
-  const hasBudgetPreference = Boolean(p.budgetRange) || p.mustHaves?.includes("affordable");
+  const hasBudgetPreference = (p.budgetRange === "budget" || p.budgetRange === "mid-range") || p.mustHaves?.includes("affordable");
   if (!hasBudgetPreference && (p.taxSensitivity === "very-sensitive" || p.taxSensitivity === "somewhat")) {
     cost = f("tax_friendliness_score", 50);
   } else if (p.taxSensitivity === "very-sensitive") cost = cost * 0.55 + f("tax_friendliness_score", 50) * 0.45;
