@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRun, putRun, markUnlocked } from "@/lib/server/runStore";
 import { buildScoredRun } from "@/lib/buildRun";
-import { isPaymentConfigured, PRICE_CENTS } from "@/lib/pricing";
-import { getCreatorStore } from "@/lib/creators/store";
-import type { OnboardingData } from "@/types/onboarding";
+import { isPaymentConfigured } from "@/lib/pricing";
+import { checkoutRequestSchema } from "@/lib/scoringRequestSchema";
+import { hasScoringPreferences } from "@/lib/match/engine";
 
 /**
  * DEV-ONLY unlock. When NO payment rail is configured (local development), this lets the
@@ -19,41 +19,28 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { runId?: string; inputs?: OnboardingData };
+  let raw: unknown;
   try {
-    body = await req.json();
+    raw = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  const runId = body.runId ?? "";
+  const parsed = checkoutRequestSchema.safeParse(raw);
+  if (!parsed.success) return NextResponse.json({ error: "Invalid unlock inputs" }, { status: 422 });
+  const body = parsed.data;
+  const runId = body.runId;
   // Cold-lambda fallback: rebuild from inputs so we never error on the first try.
   if (!(await getRun(runId))) {
     if (body.inputs) {
+      if (!hasScoringPreferences(body.inputs)) return NextResponse.json({ error: "Add a preference before unlocking test results." }, { status: 422 });
       await putRun(buildScoredRun({ runId, createdAt: Date.now(), inputs: body.inputs, source: "quiz" }));
     } else {
       return NextResponse.json({ error: "Run not found" }, { status: 404 });
     }
   }
 
-  await markUnlocked(runId);
-
-  // Record the creator conversion (dev mode — simulated unlock). In production this
-  // happens in the Stripe webhook instead so it's tied to verified payment.
-  const run = await getRun(runId);
-  if (run?.creatorId) {
-    const creator = await getCreatorStore().getCreatorById(run.creatorId);
-    if (creator) {
-      await getCreatorStore().recordConversion({
-        creatorId: creator.id,
-        runId,
-        stripeSessionId: null,
-        email: null,
-        amountCents: PRICE_CENTS,
-        creatorCutCents: Math.round((PRICE_CENTS * creator.revSharePct) / 100),
-        status: "pending",
-      });
-    }
-  }
+  // A simulated unlock is never revenue and must not accrue creator commission.
+  await markUnlocked(runId, { amountCents: 0 });
 
   return NextResponse.json({ unlocked: true, dev: true });
 }
