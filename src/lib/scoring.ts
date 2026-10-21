@@ -1,5 +1,5 @@
 import type { OnboardingData } from "@/types/onboarding";
-import { rankLocationsV2, scoreCurrentCityV2, fitCategories, fitConstraints } from "@/lib/match/engine";
+import { rankLocationsV2, scoreCurrentCityV2, fitCategories, fitConstraints, budgetCeilingFor } from "@/lib/match/engine";
 import { LOCATIONS } from "@/data/locations";
 
 export interface Location {
@@ -146,6 +146,9 @@ export function scoreCurrentCity(
 
 export function generateReasons(location: Location, categoryScores: CategoryScore[], preferences: OnboardingData = {}): string[] {
   const reasons: string[] = [];
+  const ceiling = budgetCeilingFor(preferences);
+  const aboveBudget = ceiling !== null && typeof location.monthly_budget_usd === "number"
+    && Number.isFinite(location.monthly_budget_usd) && location.monthly_budget_usd > ceiling;
   // Lead with the categories that matter MOST TO THIS USER and where the place delivers —
   // impact = fit × expressed importance (weight). This surfaces "you wanted X, and it's
   // strong here" instead of just whatever the place happens to be objectively good at.
@@ -185,7 +188,7 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
         }
         break;
       case "cost":
-        if ((preferences.budgetRange === "budget" || preferences.budgetRange === "mid-range" || preferences.mustHaves?.includes("affordable")) && location.cost_of_living_score && location.cost_of_living_score > 70) {
+        if (!aboveBudget && (preferences.budgetRange === "budget" || preferences.budgetRange === "mid-range" || preferences.mustHaves?.includes("affordable")) && location.cost_of_living_score && location.cost_of_living_score > 70) {
           reasons.push("Affordable cost of living with excellent value");
         } else if ((preferences.taxSensitivity === "very-sensitive" || preferences.taxSensitivity === "somewhat") && location.tax_friendliness_score && location.tax_friendliness_score > 80) {
           reasons.push("Favorable tax environment");

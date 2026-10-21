@@ -258,6 +258,11 @@ export function fitCategories(loc: Location, p: OnboardingData, locations: Locat
   return raw.map((c) => ({ ...c, weight: c.weight / total }));
 }
 
+/** Numeric ceiling shown by the budget quiz, shared by scoring and explanations. */
+export function budgetCeilingFor(p: OnboardingData): number | null {
+  return p.budgetRange === "budget" ? 1500 : p.budgetRange === "mid-range" ? 4000 : null;
+}
+
 // Constraint reductions and explanations share one decision path.
 export function fitConstraints(loc: Location, p: OnboardingData, locations: Location[]): { factor: number; reason: string }[] {
   const failures: { factor: number; reason: string }[] = [];
@@ -272,7 +277,7 @@ export function fitConstraints(loc: Location, p: OnboardingData, locations: Loca
     failures.push({ factor: 0.6, reason: "Winter temperatures conflict with your tropical climate preference" });
   if (p.preferredClimate === "cold" && num(loc.avg_temp_summer, 25) > 30)
     failures.push({ factor: 0.65, reason: "Hot summers conflict with your cool climate preference" });
-  const budgetCeiling = p.budgetRange === "budget" ? 1500 : p.budgetRange === "mid-range" ? 4000 : null;
+  const budgetCeiling = budgetCeilingFor(p);
   const estimate = loc.monthly_budget_usd;
   const knownEstimate = typeof estimate === "number" && Number.isFinite(estimate) && estimate > 0;
   if (budgetCeiling && knownEstimate && estimate > budgetCeiling) {
