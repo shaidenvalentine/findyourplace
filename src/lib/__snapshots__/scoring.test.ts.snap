@@ -467,64 +467,64 @@ exports[`generateAnnualCircuit > builds a 12-month circuit for nomadic users 1`]
 exports[`scoreLocations is deterministic and well-formed > budget nomad / beach top-10 is locked 1`] = `
 [
   {
-    "country": "Mexico",
-    "name": "Playa del Carmen",
-    "rank": 1,
-    "score": 94,
-  },
-  {
-    "country": "Mexico",
-    "name": "Puerto Vallarta",
-    "rank": 2,
-    "score": 93,
-  },
-  {
     "country": "Vietnam",
     "name": "Da Nang",
-    "rank": 3,
+    "rank": 1,
     "score": 92,
-  },
-  {
-    "country": "Costa Rica",
-    "name": "Tamarindo",
-    "rank": 4,
-    "score": 92,
-  },
-  {
-    "country": "Panama",
-    "name": "Panama City",
-    "rank": 5,
-    "score": 91,
-  },
-  {
-    "country": "Thailand",
-    "name": "Phuket",
-    "rank": 6,
-    "score": 91,
   },
   {
     "country": "Indonesia",
     "name": "Canggu",
-    "rank": 7,
+    "rank": 2,
     "score": 91,
   },
   {
     "country": "Thailand",
     "name": "Koh Phangan",
-    "rank": 8,
-    "score": 91,
-  },
-  {
-    "country": "Mexico",
-    "name": "Sayulita",
-    "rank": 9,
+    "rank": 3,
     "score": 91,
   },
   {
     "country": "Vietnam",
     "name": "Nha Trang",
-    "rank": 10,
+    "rank": 4,
     "score": 90,
+  },
+  {
+    "country": "Indonesia",
+    "name": "Bali",
+    "rank": 5,
+    "score": 90,
+  },
+  {
+    "country": "India",
+    "name": "Goa",
+    "rank": 6,
+    "score": 90,
+  },
+  {
+    "country": "Mexico",
+    "name": "Puerto Vallarta",
+    "rank": 7,
+    "score": 88,
+  },
+  {
+    "country": "Malaysia",
+    "name": "Penang",
+    "rank": 8,
+    "score": 88,
+  },
+  {
+    "country": "Colombia",
+    "name": "Cartagena",
+    "rank": 9,
+    "score": 88,
+  },
+  {
+    "country": "Dominican Republic",
+    "name": "Punta Cana",
+    "rank": 10,
+    "score": 88,
   },
 ]
 `;

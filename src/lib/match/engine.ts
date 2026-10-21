@@ -272,8 +272,17 @@ export function fitConstraints(loc: Location, p: OnboardingData, locations: Loca
     failures.push({ factor: 0.6, reason: "Winter temperatures conflict with your tropical climate preference" });
   if (p.preferredClimate === "cold" && num(loc.avg_temp_summer, 25) > 30)
     failures.push({ factor: 0.65, reason: "Hot summers conflict with your cool climate preference" });
-  if ((p.budgetRange === "budget" || p.mustHaves?.includes("affordable") || p.dealBreakers?.includes("expensive")) && f("cost_of_living_score", 50) < 40)
+  const budgetCeiling = p.budgetRange === "budget" ? 1500 : p.budgetRange === "mid-range" ? 4000 : null;
+  const estimate = loc.monthly_budget_usd;
+  const knownEstimate = typeof estimate === "number" && Number.isFinite(estimate) && estimate > 0;
+  if (budgetCeiling && knownEstimate && estimate > budgetCeiling) {
+    failures.push({
+      factor: Math.max(0.3, budgetCeiling / estimate),
+      reason: `Estimated monthly cost of $${Math.round(estimate).toLocaleString("en-US")} exceeds your $${budgetCeiling.toLocaleString("en-US")} budget range`,
+    });
+  } else if (((p.budgetRange === "budget" && !knownEstimate) || p.mustHaves?.includes("affordable") || p.dealBreakers?.includes("expensive")) && f("cost_of_living_score", 50) < 40) {
     failures.push({ factor: 0.6, reason: "Affordability rating conflicts with your budget requirement" });
+  }
   return failures;
 }
 
