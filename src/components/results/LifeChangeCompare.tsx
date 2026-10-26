@@ -29,9 +29,9 @@ export function LifeChangeCompare({ city, lifeChange }: { city: string; lifeChan
       <Card className="overflow-hidden">
         <CardHeader>
           <Badge variant="accent" className="w-fit">
-            <TrendingUp className="size-3" /> Plot twist
+            <TrendingUp className="size-3" /> Compare your fit
           </Badge>
-          <CardTitle className="text-lg">{headline}</CardTitle>
+          <CardTitle className="text-lg">{heldTheTop ? headline : "Another place in this saved result scores higher."}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="mb-4 rounded-xl border border-border bg-surface p-5 text-center">
@@ -53,12 +53,11 @@ export function LifeChangeCompare({ city, lifeChange }: { city: string; lifeChan
               </>
             ) : (
               <>
-                One place matched your raw stats slightly harder ({runnerUp}) — but on the things
-                you said actually matter, the top of your ranking looks{" "}
-                <span className="font-semibold text-foreground">very familiar</span>.
+                Another place scored {runnerUp}, compared with {lifeChange.currentScore} for {here}.
+                The saved current-city recommendation does not have the highest score.
               </>
             )}{" "}
-            Unlock to confirm your #1 — and see how the other 249 stack up.
+            Explore the full ranking to compare the scores and trade-offs.
           </p>
         </CardContent>
       </Card>

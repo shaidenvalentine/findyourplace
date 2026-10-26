@@ -52,3 +52,15 @@ describe("fit comparison claims", () => {
     expect(html).not.toContain("+25");
     expect(html).not.toContain("bg-success/15");
   });
+
+it("does not celebrate a legacy current-city winner when another place scores higher", () => {
+  const html = renderToStaticMarkup(createElement(LifeChangeCompare, {
+    city: "Bali",
+    lifeChange: {currentScore: 63, bestScore: 63, overallDelta: 0,
+      headline: "Already home", alreadyHome: true, runnerUpScore: 88, categories: []},
+  }));
+  expect(html).toContain("Another place in this saved result scores higher");
+  expect(html).not.toContain("already be living");
+  expect(html).not.toContain("actually matter");
+  expect(html).not.toContain("confirm your #1");
+});
