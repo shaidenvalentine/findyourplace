@@ -12,3 +12,12 @@ export function fitComparisonHeadline(current: number, recommended: number, alre
     ? `A real step up — especially ${topGain.label.toLowerCase()}.`
     : "A real step up from where you are now.";
 }
+
+/** Explain the score difference without predicting real-world outcomes. */
+export function categoryComparisonNote(delta: number): string {
+  if (delta === 0) return "Same category score";
+  if (Math.abs(delta) <= 2) return "Similar category scores";
+  return delta > 0
+    ? "Higher score for your stated preferences"
+    : "Lower score for your stated preferences";
+}

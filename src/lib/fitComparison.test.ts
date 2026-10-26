@@ -37,3 +37,18 @@ describe("fit comparison claims", () => {
     expect(html).not.toContain("text-success");
   });
 });
+
+ it("derives legacy category direction and notes from displayed scores", () => {
+    const html = renderToStaticMarkup(createElement(LifeChangeCompare, {
+      city: "Bali",
+      lifeChange: {
+        currentScore: 88, bestScore: 63, overallDelta: -25,
+        headline: "Old headline", alreadyHome: false, runnerUpScore: null,
+        categories: [{label: "Career & Opportunity", current: 88, best: 63, delta: 25, note: "a bigger stage for your work"}],
+      },
+    }));
+    expect(html).toContain("Lower score for your stated preferences");
+    expect(html).not.toContain("a bigger stage");
+    expect(html).not.toContain("+25");
+    expect(html).not.toContain("bg-success/15");
+  });

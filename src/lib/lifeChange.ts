@@ -1,6 +1,6 @@
 import type { CategoryScore, CurrentCityScore } from "@/lib/scoring";
 import { displayFit } from "@/lib/match/engine";
-import { fitComparisonHeadline } from "@/lib/fitComparison";
+import { categoryComparisonNote, fitComparisonHeadline } from "@/lib/fitComparison";
 
 export interface LifeChangeCategory {
   label: string;
@@ -93,13 +93,7 @@ export function computeLifeChange(
     const best = bucketScore(topMatchCategoryScores, b.parts);
     const delta = best - current;
     // Describe the measured score only: it cannot predict savings, friendships or career outcomes.
-    const note = delta === 0
-      ? "Same category score"
-      : Math.abs(delta) <= 2
-        ? "Similar category scores"
-        : delta > 0
-          ? "Higher score for your stated preferences"
-          : "Lower score for your stated preferences";
+    const note = categoryComparisonNote(delta);
     return { label: b.label, current, best, delta, note };
   }).sort((a, b) => b.delta - a.delta); // biggest gains lead
 

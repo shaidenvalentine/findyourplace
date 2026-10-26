@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { LifeChange } from "@/lib/lifeChange";
-import { fitComparisonHeadline } from "@/lib/fitComparison";
+import { categoryComparisonNote, fitComparisonHeadline } from "@/lib/fitComparison";
 import { titleCase } from "@/lib/utils";
 import { TrendingUp, ArrowRight } from "lucide-react";
 
@@ -12,7 +12,13 @@ import { TrendingUp, ArrowRight } from "lucide-react";
 export function LifeChangeCompare({ city, lifeChange }: { city: string; lifeChange: LifeChange }) {
   const here = city?.trim() ? titleCase(city.trim()) : "where you live now";
   const delta = lifeChange.bestScore - lifeChange.currentScore;
-  const headline = fitComparisonHeadline(lifeChange.currentScore, lifeChange.bestScore, lifeChange.alreadyHome, lifeChange.categories[0]);
+  // Older runs may have stale derived fields; preserve their scores and derive presentation.
+  const categories = lifeChange.categories.map((category) => ({
+    ...category,
+    delta: category.best - category.current,
+    note: categoryComparisonNote(category.best - category.current),
+  })).sort((a, b) => b.delta - a.delta);
+  const headline = fitComparisonHeadline(lifeChange.currentScore, lifeChange.bestScore, lifeChange.alreadyHome, categories[0]);
 
   // The #1 match IS their current city — that's a validation moment, not a "jump".
   // Comparing a city to itself with directional trade-off notes reads as broken math.
@@ -90,7 +96,7 @@ export function LifeChangeCompare({ city, lifeChange }: { city: string; lifeChan
 
         {/* Per-category deltas */}
         <div className="flex flex-col gap-3">
-          {lifeChange.categories.map((c) => (
+          {categories.map((c) => (
             <div key={c.label}>
               <div className="mb-1 flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{c.label}</span>
