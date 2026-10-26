@@ -170,6 +170,22 @@ function buildIdeal(p: OnboardingData): Ideal {
   return ideal;
 }
 
+/** Labels with an expressed scoring signal; neutral priors are not personal evidence. */
+export function assessedFitLabels(p: OnboardingData): Set<string> {
+  const ideal = buildIdeal(p);
+  const labels = new Set(Object.keys(ideal).filter(key => ideal[key].want > 0).map(key => CATEGORY_LABELS[key]));
+  const groups: Record<string, string[]> = {
+    "Lifestyle Fit": ["lifestyle", "wellness"],
+    "Community Fit": ["community", "culture"],
+    "Nature & Environment": ["nature", "climate"],
+    "Career & Opportunity": ["career", "travel"],
+  };
+  for (const [label, keys] of Object.entries(groups)) {
+    if (keys.some(key => ideal[key].want > 0)) labels.add(label);
+  }
+  return labels;
+}
+
 /** A city name or familiarity alone cannot support a personalized fit ranking. */
 export function hasScoringPreferences(p: OnboardingData): boolean {
   return Object.values(buildIdeal(p)).some(category => category.want > 0)

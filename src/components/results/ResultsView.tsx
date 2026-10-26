@@ -17,6 +17,7 @@ import { LockedTopMatch } from "./LockedTopMatch";
 import { DeepenMatch } from "./DeepenMatch";
 import { Paywall } from "./Paywall";
 import dynamic from "next/dynamic";
+import { assessedFitLabels } from "@/lib/match/engine";
 import { Loader2, ArrowLeft } from "lucide-react";
 
 // The paid tree (full ranking, move plan, tax deep-dive, circuit) is only rendered for
@@ -172,6 +173,8 @@ export function ResultsView({ runId }: { runId: string }) {
 
   const hasCurrentCity = Boolean(free.currentCity?.trim()) && !free.currentCityFit.estimated;
 
+  const assessedLabels = assessedFitLabels(free.inputs);
+
   return (
     <main className="mx-auto w-full max-w-xl px-4 pb-20">
       <header className="flex h-14 items-center justify-between">
@@ -194,10 +197,10 @@ export function ResultsView({ runId }: { runId: string }) {
 
       <div className="mt-5 flex flex-col gap-5">
         <PersonalityProfile read={free.personality} />
-        <CategoryBars items={free.categoryAverages} title="Your category fit (top matches)" />
+        <CategoryBars items={free.categoryAverages.map(c => ({ ...c, assessed: assessedLabels.has(c.label) }))} title="Your category fit (top matches)" />
         {hasCurrentCity && <>
-          <CurrentCityFitCard city={free.currentCity} fit={free.currentCityFit} />
-          <LifeChangeCompare city={free.currentCity} lifeChange={free.lifeChange} />
+          <CurrentCityFitCard city={free.currentCity} fit={free.currentCityFit} assessedLabels={assessedLabels} />
+          <LifeChangeCompare city={free.currentCity} lifeChange={{ ...free.lifeChange, categories: free.lifeChange.categories.filter(c => assessedLabels.has(c.label)) }} />
         </>}
         <TaxProfile free={free} onRefined={setFree} />
 

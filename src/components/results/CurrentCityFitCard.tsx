@@ -4,7 +4,7 @@ import type { CurrentCityScore } from "@/lib/scoring";
 import { titleCase } from "@/lib/utils";
 import { MapPin } from "lucide-react";
 
-export function CurrentCityFitCard({ city, fit }: { city: string; fit: CurrentCityScore }) {
+export function CurrentCityFitCard({ city, fit, assessedLabels }: { city: string; fit: CurrentCityScore; assessedLabels?: Set<string> }) {
   const displayCity = city?.trim() ? titleCase(city.trim()) : "where you live now";
   const verdict =
     fit.score >= 80 ? "You're already living a great fit." : fit.score >= 60 ? "Your current city fits some of your priorities." : "Your current city has tradeoffs against your priorities.";
@@ -30,7 +30,7 @@ export function CurrentCityFitCard({ city, fit }: { city: string; fit: CurrentCi
                 <div className="truncate text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                   {c.label}
                 </div>
-                <div className="mt-0.5 text-xl font-light tabular-nums tracking-tight">{c.score}</div>
+                <div className="mt-0.5 text-xl font-light tabular-nums tracking-tight">{assessedLabels && !assessedLabels.has(c.label) ? "Not assessed" : c.score}</div>
               </div>
             ))}
           </div>
