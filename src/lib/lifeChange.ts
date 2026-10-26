@@ -36,36 +36,30 @@ export interface LifeChange {
 // The same 6-bucket partition of the 10 scoring categories that scoreCurrentCity()
 // exposes — the two sides of every row MUST be computed identically or the comparison
 // is meaningless.
-const BUCKETS: { label: string; parts: string[]; note: (d: number) => string }[] = [
+const BUCKETS: { label: string; parts: string[] }[] = [
   {
     label: "Cost & Value",
     parts: ["cost"],
-    note: (d) => (d > 0 ? "your money goes a lot further" : "you'd pay a bit more for what you get"),
   },
   {
     label: "Lifestyle Fit",
     parts: ["lifestyle", "wellness"],
-    note: (d) => (d > 0 ? "days that actually feel like you" : "a fair trade for the bigger picture"),
   },
   {
     label: "Community Fit",
     parts: ["community", "culture"],
-    note: (d) => (d > 0 ? "you'll find your people faster" : "you'd trade a little of your current scene"),
   },
   {
     label: "Nature & Environment",
     parts: ["nature", "climate"],
-    note: (d) => (d > 0 ? "the outdoors at your door" : "a small trade for everything else"),
   },
   {
     label: "Safety & Stability",
     parts: ["safety"],
-    note: (d) => (d > 0 ? "more peace of mind, day to day" : "a small dip in how secure things feel"),
   },
   {
     label: "Career & Opportunity",
     parts: ["career", "travel"],
-    note: (d) => (d > 0 ? "a bigger stage for your work" : "a fair trade for fit and cost"),
   },
 ];
 
@@ -98,8 +92,14 @@ export function computeLifeChange(
     const current = currentByLabel.get(b.label) ?? 50;
     const best = bucketScore(topMatchCategoryScores, b.parts);
     const delta = best - current;
-    // A near-zero delta is a tie, not a trade — never spin a direction that isn't there.
-    const note = Math.abs(delta) <= 2 ? "dead even here" : b.note(delta);
+    // Describe the measured score only: it cannot predict savings, friendships or career outcomes.
+    const note = delta === 0
+      ? "Same category score"
+      : Math.abs(delta) <= 2
+        ? "Similar category scores"
+        : delta > 0
+          ? "Higher score for your stated preferences"
+          : "Lower score for your stated preferences";
     return { label: b.label, current, best, delta, note };
   }).sort((a, b) => b.delta - a.delta); // biggest gains lead
 
