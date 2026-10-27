@@ -44,3 +44,11 @@ it("nightlife must-have is not satisfied by walkability or transit alone", () =>
   const lively = { ...walkableQuiet, id: "lively", name: "Lively", nightlife_score: 90, walkability_score: 30, transit_score: 30 };
   expect(rankLocationsV2([walkableQuiet, lively], { mustHaves: ["nightlife"], noiseTolerance: "high" })[0].location.id).toBe("lively");
 });
+
+it("treats too-expensive as an active affordability preference without a budget answer", () => {
+  const costly = { ...LOCATIONS[0], id: "costly", cost_of_living_score: 45, rent_score: 45 };
+  const affordable = { ...costly, id: "affordable", cost_of_living_score: 85, rent_score: 85 };
+  const ranked = rankLocationsV2([costly, affordable], { dealBreakers: ["expensive"] });
+  expect(ranked[0].location.id).toBe("affordable");
+  expect(ranked[0].totalScore).toBeGreaterThan(ranked[1].totalScore);
+});
