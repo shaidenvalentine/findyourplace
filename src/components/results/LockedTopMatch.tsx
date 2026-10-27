@@ -14,7 +14,6 @@ export function LockedTopMatch({
   continent,
   region,
   currentScore,
-  fitDelta,
   annualTaxSavings,
 }: {
   score: number;
@@ -25,6 +24,9 @@ export function LockedTopMatch({
   fitDelta?: number;
   annualTaxSavings?: number | null;
 }) {
+  const fitDelta = typeof currentScore === "number" && Number.isFinite(currentScore)
+    ? score - currentScore
+    : undefined;
   const hasFitGain = typeof fitDelta === "number" && fitDelta > 0;
   const hasTax = typeof annualTaxSavings === "number" && annualTaxSavings > 0;
 
@@ -83,7 +85,7 @@ export function LockedTopMatch({
         )}
 
         <p className="mx-auto mt-5 max-w-sm text-sm text-white/65">
-          We found the place that fits you best — it scored{" "}
+          The first place in your saved ranking scored{" "}
           <span className="font-semibold text-white">{score}/100</span>
           {hasFitGain ? (
             <>
@@ -92,6 +94,8 @@ export function LockedTopMatch({
             </>
           ) : fitDelta === 0 ? (
             <> — matching where you live now, point for point.</>
+          ) : typeof fitDelta === "number" && fitDelta < 0 ? (
+            <> — {Math.abs(fitDelta)} points below your current city on this score.</>
           ) : (
             <>.</>
           )}{" "}

@@ -27,3 +27,16 @@ it("counts an explicit empty deal-breaker answer as complete", () => {
   expect(html).toContain('width:13%');
   expect(html).toContain("Answer 7 more");
 });
+
+it("does not repeat a stale improvement claim at the paywall", () => {
+  const html = renderToStaticMarkup(createElement(LockedTopMatch, { score: 63, currentScore: 88, fitDelta: 25, continent: "Asia", region: null }));
+  expect(html).not.toContain("+25");
+  expect(html).not.toContain("jump over");
+  expect(html).toContain("below your current city");
+});
+
+it("does not compare with an unknown current-city score", () => {
+  const html = renderToStaticMarkup(createElement(LockedTopMatch, { score: 80, fitDelta: 25, continent: "Asia", region: null }));
+  expect(html).not.toContain("+25");
+  expect(html).not.toContain("where you live now");
+});
