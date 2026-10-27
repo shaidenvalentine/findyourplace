@@ -197,8 +197,6 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
       case "safety":
         if (location.safety_score && location.safety_score > 85) {
           reasons.push("Exceptionally safe with low crime rates");
-        } else if (location.healthcare_score && location.healthcare_score > 85) {
-          reasons.push("World-class healthcare system");
         }
         break;
       case "wellness":

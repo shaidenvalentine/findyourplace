@@ -618,13 +618,13 @@ exports[`scoreLocations is deterministic and well-formed > safety-first rooted c
     "country": "Japan",
     "name": "Fukuoka",
     "rank": 4,
-    "score": 97,
+    "score": 98,
   },
   {
     "country": "Japan",
     "name": "Tokyo",
     "rank": 5,
-    "score": 97,
+    "score": 98,
   },
   {
     "country": "New Zealand",

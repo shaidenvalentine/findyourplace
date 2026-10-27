@@ -28,3 +28,8 @@ it("gives essential healthcare more influence than nice-to-have healthcare", () 
   expect(gap("essential")).toBeGreaterThan(gap("nice"));
   expect(gap("nice")).toBeGreaterThan(gap("low"));
 });
+
+it("does not use healthcare quality as a substitute for safety when medical care is unrequested", () => {
+  const ranked = rankLocationsV2(places, { safetyPriority: "important" });
+  expect(ranked[0].totalScore).toBe(ranked[1].totalScore);
+});
