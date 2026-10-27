@@ -30,3 +30,10 @@ it("keeps general nature access relevant when explicitly requested", () => {
   ];
   expect(rankLocationsV2(places, { mustHaves: ["nature"] })[0].location.id).toBe("high");
 });
+
+it("does not count fitness importance as a separate nature preference", () => {
+  const ranked = rankLocationsV2(LOCATIONS.slice(0, 2), { wellnessImportance: "high" });
+  for (const place of ranked) {
+    expect(place.categoryScores.find((category) => category.category === "nature")?.score).toBe(50);
+  }
+});
