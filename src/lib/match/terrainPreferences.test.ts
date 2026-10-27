@@ -37,3 +37,15 @@ it("does not count fitness importance as a separate nature preference", () => {
     expect(place.categoryScores.find((category) => category.category === "nature")?.score).toBe(50);
   }
 });
+
+it("honors the explicit out-in-nature answer beyond low urban energy", () => {
+  const places = [
+    { ...LOCATIONS[0], id: "low-outdoors", outdoor_score: 20 },
+    { ...LOCATIONS[0], id: "high-outdoors", outdoor_score: 90 },
+  ];
+  const ranked = rankLocationsV2(places, { outdoorUrban: "outdoor" });
+  expect(ranked[0].location.id).toBe("high-outdoors");
+  expect(ranked[0].totalScore).toBeGreaterThan(ranked[1].totalScore);
+  const urban = rankLocationsV2(places, { outdoorUrban: "urban" });
+  expect(urban[0].totalScore).toBe(urban[1].totalScore);
+});

@@ -118,7 +118,7 @@ function buildIdeal(p: OnboardingData): Ideal {
   }
 
   // Nature — beach/mountain/outdoor (more-is-better when wanted).
-  if (p.beachMountain || p.mustHaves?.includes("nature") || p.mustHaves?.includes("beach")) {
+  if (p.outdoorUrban === "outdoor" || p.beachMountain || p.mustHaves?.includes("nature") || p.mustHaves?.includes("beach")) {
     ideal.nature.want = 1;
     if (p.mustHaves?.includes("nature") || p.mustHaves?.includes("beach")) ideal.nature.want = 1.3;
   }
