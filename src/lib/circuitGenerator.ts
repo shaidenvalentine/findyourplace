@@ -1,5 +1,5 @@
 import type { Location } from "./scoring";
-import { rankLocationsV2 } from "./match/engine";
+import { fitConstraints, rankLocationsV2 } from "./match/engine";
 import type { OnboardingData } from "@/types/onboarding";
 
 export interface CircuitStop {
@@ -10,6 +10,8 @@ export interface CircuitStop {
   reasons: string[];
   activities: string[];
   seasonScore: number;
+  /** Absent on older saved circuits. */
+  tradeoffs?: string[];
 }
 
 export interface AnnualCircuit {
@@ -122,6 +124,7 @@ export function generateAnnualCircuit(locations: Location[], preferences: Onboar
   // Seasonal temperatures are coarse estimates, not a separate universal
   // "ideal weather" score. Missing data stays missing for the shared engine.
   const monthlyScores = new Map<string, number[]>();
+  const monthlyTradeoffs = new Map<string, string[][]>();
   for (let month = 0; month < 12; month++) {
     const seasonalLocations = locations.map(location => {
       if (!Number.isFinite(location.avg_temp_summer) || !Number.isFinite(location.avg_temp_winter)) return location;
@@ -132,6 +135,11 @@ export function generateAnnualCircuit(locations: Location[], preferences: Onboar
       const scores = monthlyScores.get(match.location.id) ?? [];
       scores[month] = match.displayScore;
       monthlyScores.set(match.location.id, scores);
+      const warnings = monthlyTradeoffs.get(match.location.id) ?? [];
+      warnings[month] = fitConstraints(match.location, preferences, seasonalLocations).map(failure =>
+        failure.reason.replace("Winter temperatures", "Seasonal temperatures").replace("Hot summers", "Seasonal heat")
+      );
+      monthlyTradeoffs.set(match.location.id, warnings);
     }
   }
   // Preserve shared ranking tie-breaks instead of depending on dataset order.
@@ -178,6 +186,7 @@ export function generateAnnualCircuit(locations: Location[], preferences: Onboar
         reasons: generateSeasonReasons(bestLocation, monthRange),
         activities: generateActivities(bestLocation, monthRange),
         seasonScore: Math.round(bestScore),
+        tradeoffs: [...new Set(monthRange.flatMap(month => monthlyTradeoffs.get(bestLocation.id)?.[month] ?? []))],
       });
     }
   }

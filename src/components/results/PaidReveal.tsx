@@ -117,7 +117,7 @@ function TaxDeepDive({ place }: { place: RankedPlace }) {
   );
 }
 
-function CircuitSection({ circuit }: { circuit: AnnualCircuit }) {
+export function CircuitSection({ circuit }: { circuit: AnnualCircuit }) {
   return (
     <Card>
       <CardHeader>
@@ -125,7 +125,7 @@ function CircuitSection({ circuit }: { circuit: AnnualCircuit }) {
           <Plane className="size-4 text-secondary" /> Your annual circuit
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          {circuit.stops.length} stops · {circuit.totalCountries} countries · follows your ideal weather.
+          {circuit.stops.length} stops · {circuit.totalCountries} countries · suggested stops based on your preferences and seasonal estimates.
         </p>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -141,8 +141,11 @@ function CircuitSection({ circuit }: { circuit: AnnualCircuit }) {
               </div>
               <div className="text-xs text-muted-foreground">
                 {getMonthAbbrev(s.months[0])}–{getMonthAbbrev(s.months[s.months.length - 1])}
-                {s.reasons[0] ? ` · ${s.reasons[0]}` : ""}
               </div>
+              {s.reasons.map(reason => <p key={reason} className="mt-1 text-xs text-muted-foreground">{reason}</p>)}
+              {(s.tradeoffs ?? []).map(tradeoff => (
+                <p key={tradeoff} className="mt-1 text-xs text-foreground">Tradeoff: {tradeoff}</p>
+              ))}
             </div>
           </div>
         ))}

@@ -68,3 +68,10 @@ it("follows opposite seasons without changing the source location records", () =
   expect(JSON.stringify(input)).toBe(original);
   expect(circuit.stops[0].location).toBe(south);
 });
+
+it("retains budget conflicts when all itinerary candidates exceed the budget", () => {
+  const circuit = generateAnnualCircuit([{ ...LOCATIONS[0], monthly_budget_usd: 9000 }], {
+    lifestyleMode: "nomadic", budgetRange: "budget",
+  })!;
+  expect((circuit.stops[0] as { tradeoffs?: string[] }).tradeoffs?.join(" ")).toContain("exceeds your $1,500 budget range");
+});
