@@ -112,11 +112,8 @@ function generateActivities(location: Location, months: number[]): string[] {
     activities.push("Beach & water sports");
   }
   if (location.mountain_access_score && location.mountain_access_score > 70) {
-    if (!isSummerMonth) {
-      activities.push("Skiing & snowboarding");
-    } else {
-      activities.push("Hiking & mountain trails");
-    }
+    // Mountain access does not establish snow cover or ski infrastructure.
+    activities.push("Explore mountain trails (check local conditions)");
   }
   if (location.wellness_score && location.wellness_score > 70) {
     activities.push("Wellness & yoga retreats");
@@ -134,44 +131,19 @@ function generateActivities(location: Location, months: number[]): string[] {
   return activities.slice(0, 3);
 }
 
-// Generate reasons for choosing this location at this time
+// Seasonal averages are coarse dataset estimates, not forecasts or guarantees.
 function generateSeasonReasons(location: Location, months: number[]): string[] {
   const reasons: string[] = [];
-  const temp = getMonthlyTemp(location, months[0]);
-  const isSouthern = isSouthernHemisphere(location);
-
-  // Temperature reason
-  if (temp >= 20 && temp <= 28) {
-    reasons.push(`Perfect ${temp}°C average temperature`);
-  } else if (temp >= 15 && temp <= 32) {
-    reasons.push(`Pleasant ${temp}°C weather`);
+  if (Number.isFinite(location.avg_temp_summer) && Number.isFinite(location.avg_temp_winter)) {
+    const estimates = months.map(month => getMonthlyTemp(location, month));
+    const min = Math.round(Math.min(...estimates));
+    const max = Math.round(Math.max(...estimates));
+    reasons.push(`Dataset seasonal temperature estimate: ${min === max ? min : `${min}–${max}`}°C`);
   }
-
-  // Season-specific
-  const summerMonths = isSouthern ? [11, 0, 1, 2] : [5, 6, 7, 8];
-  const isLocalSummer = months.some((m) => summerMonths.includes(m));
-
-  if (isLocalSummer && location.beach_access_score && location.beach_access_score > 75) {
-    reasons.push("Peak beach season");
-  }
-
-  if (!isLocalSummer && location.mountain_access_score && location.mountain_access_score > 80) {
-    reasons.push("Excellent ski conditions");
-  }
-
-  if (location.sunshine_days && location.sunshine_days > 250) {
-    reasons.push(`${location.sunshine_days}+ sunny days/year`);
-  }
-
-  if (location.cost_of_living_score && location.cost_of_living_score > 70) {
-    reasons.push("Great value for money");
-  }
-
-  if (location.visa_friendliness_score && location.visa_friendliness_score > 75) {
-    reasons.push("Easy visa access");
-  }
-
-  return reasons.slice(0, 3);
+  // Generic access/quality scores cannot establish entry eligibility, ski
+  // conditions, peak beach season, or whether the user's budget is sufficient.
+  reasons.push("Check current weather, entry requirements, and costs before booking");
+  return reasons;
 }
 
 // Main circuit generation function
