@@ -1,4 +1,5 @@
 import type { Location } from "./scoring";
+import { rankLocationsV2 } from "./match/engine";
 import type { OnboardingData } from "@/types/onboarding";
 
 export interface CircuitStop {
@@ -55,50 +56,6 @@ function getMonthlyTemp(location: Location, month: number): number {
 
   // Shoulder season - interpolate
   return (summerTemp + winterTemp) / 2;
-}
-
-// Score a location for a specific month based on preferences
-function scoreLocationForMonth(location: Location, month: number, preferences: OnboardingData): number {
-  let score = 50;
-  const temp = getMonthlyTemp(location, month);
-
-  // Ideal temp range is 20-28°C
-  const idealMin = 20;
-  const idealMax = 28;
-
-  if (temp >= idealMin && temp <= idealMax) {
-    score += 30;
-  } else if (temp >= 15 && temp <= 32) {
-    score += 15;
-  } else if (temp < 10 || temp > 35) {
-    score -= 20;
-  }
-
-  // Beach preference bonus in summer months
-  if (preferences.beachMountain === "beach" && location.beach_access_score) {
-    const isSouthern = isSouthernHemisphere(location);
-    const summerMonths = isSouthern ? [11, 0, 1, 2] : [5, 6, 7, 8];
-    if (summerMonths.includes(month)) {
-      score += (location.beach_access_score - 50) * 0.3;
-    }
-  }
-
-  // Mountain/snowboarding in winter
-  if (preferences.beachMountain === "mountains" && location.mountain_access_score) {
-    const isSouthern = isSouthernHemisphere(location);
-    // Northern-hemisphere winter is Dec–Mar; month indices are 0–11 (11 = December).
-    const winterMonths = isSouthern ? [6, 7, 8] : [11, 0, 1, 2];
-    if (winterMonths.includes(month)) {
-      score += (location.mountain_access_score - 50) * 0.3;
-    }
-  }
-
-  // Add other location quality scores
-  if (location.wellness_score) score += (location.wellness_score - 50) * 0.1;
-  if (location.safety_score) score += (location.safety_score - 50) * 0.1;
-  if (location.cost_of_living_score) score += (location.cost_of_living_score - 50) * 0.1;
-
-  return Math.max(0, Math.min(100, score));
 }
 
 // Generate activities based on location and season
@@ -161,13 +118,25 @@ export function generateAnnualCircuit(locations: Location[], preferences: Onboar
   if (preferences.locationChangesPerYear === "6+") targetStops = 6;
   if (lifestyleMode === "nomadic" && !preferences.locationChangesPerYear) targetStops = 4;
 
-  // Score each location for each month
-  const monthlyScores: Map<string, number[]> = new Map();
-
-  for (const location of locations) {
-    const scores = MONTHS.map((_, monthIndex) => scoreLocationForMonth(location, monthIndex, preferences));
-    monthlyScores.set(location.id, scores);
+  // Apply the same preferences and constraint penalties as the main ranking.
+  // Seasonal temperatures are coarse estimates, not a separate universal
+  // "ideal weather" score. Missing data stays missing for the shared engine.
+  const monthlyScores = new Map<string, number[]>();
+  for (let month = 0; month < 12; month++) {
+    const seasonalLocations = locations.map(location => {
+      if (!Number.isFinite(location.avg_temp_summer) || !Number.isFinite(location.avg_temp_winter)) return location;
+      const temperature = getMonthlyTemp(location, month);
+      return { ...location, avg_temp_summer: temperature, avg_temp_winter: temperature };
+    });
+    for (const match of rankLocationsV2(seasonalLocations, preferences)) {
+      const scores = monthlyScores.get(match.location.id) ?? [];
+      scores[month] = match.displayScore;
+      monthlyScores.set(match.location.id, scores);
+    }
   }
+  // Preserve shared ranking tie-breaks instead of depending on dataset order.
+  const candidates = rankLocationsV2(locations, preferences).map(match => match.location);
+  targetStops = Math.min(targetStops, locations.length);
 
   // Divide year into segments
   const monthsPerStop = Math.floor(12 / targetStops);
@@ -183,15 +152,14 @@ export function generateAnnualCircuit(locations: Location[], preferences: Onboar
     let bestLocation: Location | null = null;
     let bestScore = -1;
 
-    for (const location of locations) {
+    for (const location of candidates) {
       if (usedLocationIds.has(location.id)) continue;
 
       const scores = monthlyScores.get(location.id) || [];
-      const avgScore = monthRange.reduce((sum, m) => sum + (scores[m] || 50), 0) / monthRange.length;
+      const avgScore = monthRange.reduce((sum, m) => sum + (scores[m] ?? 0), 0) / monthRange.length;
 
-      // Bonus for airport connectivity (easier travel between stops)
-      const connectivityBonus = (location.airport_connectivity_score || 50) * 0.1;
-      const finalScore = avgScore + connectivityBonus;
+      // Connectivity already contributes when the user expresses that preference.
+      const finalScore = avgScore;
 
       if (finalScore > bestScore) {
         bestScore = finalScore;
