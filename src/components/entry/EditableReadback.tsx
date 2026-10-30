@@ -111,9 +111,9 @@ export const PROFILE_REVIEW_FIELDS: Field[] = [
     key: "budgetRange",
     label: "Budget",
     options: [
-      { v: "budget", l: "Budget" },
-      { v: "mid-range", l: "Mid-range" },
-      { v: "luxury", l: "Luxury" },
+      { v: "budget", l: "Under ~$1,500/month" },
+      { v: "mid-range", l: "~$2,000–4,000/month" },
+      { v: "luxury", l: "No real ceiling" },
     ],
   },
   {

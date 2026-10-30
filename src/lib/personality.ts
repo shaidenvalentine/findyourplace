@@ -16,7 +16,7 @@ export function buildPersonalityRead(p: OnboardingData): PersonalityRead {
   if (p.beachMountain === "mountains") traits.push("Mountain-soul");
   if (p.preferredClimate) traits.push(`${cap(p.preferredClimate)} climate`);
   if (p.budgetRange === "budget") traits.push("Value-driven");
-  if (p.budgetRange === "luxury") traits.push("Premium taste");
+  if (p.budgetRange === "luxury") traits.push("Flexible budget");
   if (p.safetyPriority === "top-priority") traits.push("Safety-first");
   if (p.taxSensitivity === "very-sensitive") traits.push("Tax-aware");
   if (p.workStyle === "remote") traits.push("Remote worker");
@@ -38,7 +38,7 @@ function pickArchetype(p: OnboardingData): string {
   if (p.lifestyleMode === "nomadic" && p.beachMountain === "beach") return "The Sun-Chasing Nomad";
   if (p.lifestyleMode === "nomadic" && p.beachMountain === "mountains") return "The Altitude Wanderer";
   if (p.lifestyleMode === "nomadic") return "The Free-Range Builder";
-  if (p.safetyPriority === "top-priority" && p.budgetRange === "luxury") return "The Settled Cosmopolitan";
+  if (p.safetyPriority === "top-priority" && p.lifestyleMode === "rooted") return "The Safety-First Settler";
   if (p.beachMountain === "beach") return "The Coastal Romantic";
   if (p.beachMountain === "mountains") return "The Highland Stoic";
   if (p.workStyle === "remote") return p.lifestyleMode === "rooted" ? "The Anchored Remote" : "The Remote Explorer";

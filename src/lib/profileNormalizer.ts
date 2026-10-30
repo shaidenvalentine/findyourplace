@@ -127,7 +127,7 @@ export function buildReadback(inputs: OnboardingData): { key: string; label: str
   push("noiseTolerance", "Daily rhythm", { low: "Quiet & calm", medium: "Walkable buzz", high: "Energy & nightlife" });
   push("workStyle", "Work");
   push("communityVibes", "People");
-  push("budgetRange", "Budget");
+  push("budgetRange", "Budget", { budget: "Under ~$1,500/month", "mid-range": "~$2,000–4,000/month", luxury: "No real ceiling" });
   push("taxSensitivity", "Taxes matter");
   push("safetyPriority", "Safety");
   push("wellnessImportance", "Wellness");
