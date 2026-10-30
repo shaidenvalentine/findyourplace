@@ -38,8 +38,12 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   else if (has("four seasons", "temperate", "moderate climate")) inputs.preferredClimate = "temperate";
 
   // beach vs mountain
-  if (has("beach", "beaches", "ocean", "coast", "surf", "sea")) inputs.beachMountain = "beach";
-  else if (has("mountain", "mountains", "hiking", "alpine", "ski", "trail", "trails")) inputs.beachMountain = "mountains";
+  const wantsBeach = has("beach", "beaches", "ocean", "coast", "surf", "sea");
+  const wantsMountains = has("mountain", "mountains", "hiking", "alpine", "ski", "trail", "trails");
+  // Preserve both expressed options; source-code branch order is not a priority.
+  if (wantsBeach && wantsMountains) inputs.beachMountain = "either";
+  else if (wantsBeach) inputs.beachMountain = "beach";
+  else if (wantsMountains) inputs.beachMountain = "mountains";
 
   // 3 — rhythm / noise
   if (has("quiet", "slow", "calm", "peaceful", "introvert")) inputs.noiseTolerance = "low";

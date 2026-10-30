@@ -93,3 +93,17 @@ describe("explicit healthcare and tax priorities", () => {
     expect(normalizeProfileHeuristic(text, "").inputs.taxSensitivity).toBeUndefined();
   });
 });
+
+describe("multiple terrain preferences", () => {
+  it.each([
+    "I love beaches and mountains.",
+    "I enjoy hiking. I also enjoy surfing near the ocean.",
+    "Mountains and trails appeal to me, and I love the coast too.",
+  ])("retains both terrain choices instead of always choosing beaches: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.beachMountain).toBe("either");
+  });
+  it("does not include rejected terrain in the combined choice", () => {
+    expect(normalizeProfileHeuristic("I dislike beaches, but I love mountains.", "").inputs.beachMountain).toBe("mountains");
+    expect(normalizeProfileHeuristic("I love beaches, but I dislike mountains.", "").inputs.beachMountain).toBe("beach");
+  });
+});
