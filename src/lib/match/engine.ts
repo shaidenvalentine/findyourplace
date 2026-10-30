@@ -232,7 +232,8 @@ function placeAttrs(loc: Location, p: OnboardingData, locations: Location[]): Re
   const wellness = healthWeight > 0
     ? (fitness * health.fitness + f("healthcare_score", 65) * health.healthcare) / healthWeight
     : fitness;
-  const travel = clamp(0.7 * f("airport_connectivity_score", 50) + 0.3 * f("transit_score", 50));
+  // This category is activated by airport/flying preferences, not local transit.
+  const travel = f("airport_connectivity_score", 50);
   const culture = f("culture_openness_score", 60);
 
   // lifestyle urban-energy level (matched against target).
