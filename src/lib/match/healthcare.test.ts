@@ -33,3 +33,20 @@ it("does not use healthcare quality as a substitute for safety when medical care
   const ranked = rankLocationsV2(places, { safetyPriority: "important" });
   expect(ranked[0].totalScore).toBe(ranked[1].totalScore);
 });
+
+it("does not infer outdoor recreation from a gym preference", () => {
+  const twins = [
+    { ...LOCATIONS[0], id: "low-outdoors", outdoor_score: 10 },
+    { ...LOCATIONS[0], id: "high-outdoors", outdoor_score: 95 },
+  ];
+  const ranked = rankLocationsV2(twins, { gymCulture: "important" });
+  expect(ranked[0].totalScore).toBe(ranked[1].totalScore);
+});
+
+it("still rewards outdoors when requested alongside fitness", () => {
+  const twins = [
+    { ...LOCATIONS[0], id: "low-outdoors", outdoor_score: 10 },
+    { ...LOCATIONS[0], id: "high-outdoors", outdoor_score: 95 },
+  ];
+  expect(rankLocationsV2(twins, { gymCulture: "important", outdoorUrban: "outdoor" })[0].location.id).toBe("high-outdoors");
+});

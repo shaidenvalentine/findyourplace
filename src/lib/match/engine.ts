@@ -226,7 +226,8 @@ function placeAttrs(loc: Location, p: OnboardingData, locations: Location[]): Re
   else if (p.taxSensitivity === "somewhat") cost = cost * 0.85 + f("tax_friendliness_score", 50) * 0.15;
 
   const safety = f("safety_score", 65);
-  const fitness = clamp(0.7 * f("wellness_score", 55) + 0.3 * f("outdoor_score", 55));
+  // Outdoor recreation belongs to the separately expressed nature preference.
+  const fitness = f("wellness_score", 55);
   const health = healthWeights(p);
   const healthWeight = health.fitness + health.healthcare;
   const wellness = healthWeight > 0
