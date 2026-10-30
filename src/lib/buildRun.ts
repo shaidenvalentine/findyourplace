@@ -9,6 +9,10 @@ import { toRankedPlace, type ScoredRun, type RunSource } from "@/lib/run";
 import { displayFit } from "@/lib/match/engine";
 import type { OnboardingData } from "@/types/onboarding";
 
+// Bump when ranking, circuit scoring, or dataset changes affect results.
+// This identifies a computation, not a certification of matching accuracy.
+export const SCORING_VERSION = "2026-10-30.1";
+
 /**
  * Single source of truth for turning inputs into a fully ScoredRun. Used by /api/score
  * (fresh run) and /api/refine (re-score after the deeper quiz), so the two never drift.
@@ -46,6 +50,7 @@ export function buildScoredRun(opts: {
 
   return {
     runId,
+    scoringVersion: SCORING_VERSION,
     createdAt,
     currentCity,
     inputs,

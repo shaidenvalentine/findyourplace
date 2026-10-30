@@ -56,3 +56,13 @@ it("reassembles persisted results", async () => {
   mocks.read.mockResolvedValue({ data: { free_json: { runId: "persisted" }, ranking_json: ranking, circuit_json: null }, error: null });
   await expect(getRun("persisted")).resolves.toEqual({ runId: "persisted", ranking, circuit: null });
 });
+it("round-trips scoring provenance without relabeling older saved results", async () => {
+  const run = { runId: "versioned", scoringVersion: "test-version", inputs: {}, ranking: [], circuit: null } as unknown as ScoredRun;
+  await putRun(run);
+  const persisted = mocks.upsert.mock.calls[0][0];
+  expect(persisted.free_json.scoringVersion).toBe("test-version");
+  mocks.read.mockResolvedValue({ data: persisted, error: null });
+  expect((await getRun("versioned"))?.scoringVersion).toBe("test-version");
+  mocks.read.mockResolvedValue({ data: { free_json: { runId: "legacy" }, ranking_json: [], circuit_json: null }, error: null });
+  expect(await getRun("legacy")).not.toHaveProperty("scoringVersion");
+});

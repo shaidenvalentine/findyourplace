@@ -11,6 +11,8 @@ export type RunSource = "quiz" | "ai-profile" | "words";
 /** A fully scored run. The FREE surface uses everything except the locked fields. */
 export interface ScoredRun {
   runId: string;
+  /** Missing on legacy results: never infer a version or silently re-score them. */
+  scoringVersion?: string;
   createdAt: number;
   currentCity: string;
   inputs: OnboardingData;
