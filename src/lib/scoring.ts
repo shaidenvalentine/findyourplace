@@ -164,15 +164,19 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
           reasons.push("Ideal climate conditions matching your preferences");
         }
         break;
-      case "nature":
-        if (preferences.beachMountain !== "mountains" && location.beach_access_score && location.beach_access_score > 85) {
+      case "nature": {
+        // Mirror the scoring precedence: a beach requirement wins over an
+        // optional terrain preference; generic outdoors is a separate signal.
+        const terrain = preferences.mustHaves?.includes("beach") ? "beach" : preferences.beachMountain;
+        if ((terrain === "beach" || terrain === "either") && (location.beach_access_score ?? 0) > 85) {
           reasons.push("Outstanding beach access and coastal lifestyle");
-        } else if (location.mountain_access_score && location.mountain_access_score > 80) {
+        } else if ((terrain === "mountains" || terrain === "either") && (location.mountain_access_score ?? 0) > 80) {
           reasons.push("Excellent mountain access for outdoor adventures");
-        } else if (location.outdoor_score && location.outdoor_score > 80) {
+        } else if (!terrain && (location.outdoor_score ?? 0) > 80) {
           reasons.push("Top-tier outdoor activities and nature access");
         }
         break;
+      }
       case "community":
         if (location.english_friendliness_score && location.english_friendliness_score > 80) {
           reasons.push("English-friendly with easy integration for expats");

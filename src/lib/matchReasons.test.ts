@@ -49,3 +49,23 @@ it("does not replace an openness preference with nightlife", () => {
   const reasons = generateReasons(place, [{ category: "culture", label: "Culture", score: 70, weight: 1 }], { cultureTolerance: "important" });
   expect(reasons).not.toContain("Vibrant nightlife and entertainment scene");
 });
+
+it("does not explain beach fit using unrelated mountain access", () => {
+  const place = { ...LOCATIONS[0], beach_access_score: 75, mountain_access_score: 99, outdoor_score: 99, tags: [] };
+  const reasons = scoreLocations([place], { beachMountain: "beach" })[0].reasons;
+  expect(reasons.join(" ")).not.toMatch(/mountain|outdoor activities/);
+});
+
+it("explains a beach requirement before a conflicting optional mountain preference", () => {
+  const place = { ...LOCATIONS[0], beach_access_score: 99, mountain_access_score: 99, tags: [] };
+  const reasons = scoreLocations([place], { mustHaves: ["beach"], beachMountain: "mountains" })[0].reasons;
+  expect(reasons.join(" ")).toContain("beach");
+  expect(reasons.join(" ")).not.toContain("mountain");
+});
+
+it("does not explain a general outdoor preference with an unrequested beach", () => {
+  const place = { ...LOCATIONS[0], beach_access_score: 99, mountain_access_score: 99, outdoor_score: 90, tags: [] };
+  const reasons = scoreLocations([place], { outdoorUrban: "outdoor" })[0].reasons;
+  expect(reasons.join(" ")).toContain("outdoor activities");
+  expect(reasons.join(" ")).not.toContain("beach");
+});
