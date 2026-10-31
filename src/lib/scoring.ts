@@ -104,7 +104,7 @@ export function scoreLocations(locations: Location[], preferences: OnboardingDat
     reasons: generateReasons(r.location, r.categoryScores, preferences),
     tradeoffs: [...new Set([
       ...fitConstraints(r.location, preferences, locations).map(f => f.reason),
-      ...generateTradeoffs(r.location, r.categoryScores),
+      ...generateTradeoffs(r.location, r.categoryScores, preferences),
     ])],
     rank: r.rank,
   }));
@@ -244,7 +244,7 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
   return reasons.slice(0, 5);
 }
 
-export function generateTradeoffs(location: Location, categoryScores: CategoryScore[]): string[] {
+export function generateTradeoffs(location: Location, categoryScores: CategoryScore[], preferences: OnboardingData = {}): string[] {
   const tradeoffs: string[] = [];
   const sortedScores = [...categoryScores].sort((a, b) => a.score - b.score);
   const weakCategories = sortedScores.slice(0, 3);
@@ -280,8 +280,11 @@ export function generateTradeoffs(location: Location, categoryScores: CategorySc
           }
           break;
         case "career":
-          if (location.startup_ecosystem_score && location.startup_ecosystem_score < 50) {
-            tradeoffs.push("Limited local job market in some industries");
+          if (preferences.workStyle === "remote" && location.internet_quality_score !== null && location.internet_quality_score < 60) {
+            tradeoffs.push("Low internet-quality rating may affect remote work");
+          }
+          if (preferences.communityVibes?.includes("startup") && location.startup_ecosystem_score !== null && location.startup_ecosystem_score < 50) {
+            tradeoffs.push("Low startup-ecosystem rating for your founder-community preference");
           }
           break;
       }

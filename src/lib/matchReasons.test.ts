@@ -69,3 +69,20 @@ it("does not explain a general outdoor preference with an unrequested beach", ()
   expect(reasons.join(" ")).toContain("outdoor activities");
   expect(reasons.join(" ")).not.toContain("beach");
 });
+
+it("warns remote workers about poor internet without inventing local job-market findings", () => {
+  const place = { ...LOCATIONS[0], internet_quality_score: 0, startup_ecosystem_score: 99 };
+  const result = scoreLocations([place], { workStyle: "remote" })[0];
+  expect(result.tradeoffs).toContain("Low internet-quality rating may affect remote work");
+  expect(result.tradeoffs.join(" ")).not.toContain("local job market");
+});
+
+it("does not warn a remote employee about an unrequested startup ecosystem", () => {
+  const place = { ...LOCATIONS[0], internet_quality_score: 30, startup_ecosystem_score: 10 };
+  expect(scoreLocations([place], { workStyle: "remote" })[0].tradeoffs.join(" ")).not.toMatch(/startup|job market/);
+});
+
+it("warns about a weak startup rating when a founder community was requested", () => {
+  const place = { ...LOCATIONS[0], internet_quality_score: 95, startup_ecosystem_score: 0 };
+  expect(scoreLocations([place], { communityVibes: ["startup"] })[0].tradeoffs).toContain("Low startup-ecosystem rating for your founder-community preference");
+});
