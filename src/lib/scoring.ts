@@ -1,5 +1,5 @@
 import type { OnboardingData } from "@/types/onboarding";
-import { rankLocationsV2, scoreCurrentCityV2, fitCategories, fitConstraints, budgetCeilingFor } from "@/lib/match/engine";
+import { rankLocationsV2, scoreCurrentCityV2, fitCategories, fitConstraints, budgetCeilingFor, assessedFitLabels } from "@/lib/match/engine";
 import { LOCATIONS } from "@/data/locations";
 
 export interface Location {
@@ -246,7 +246,8 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
 
 export function generateTradeoffs(location: Location, categoryScores: CategoryScore[], preferences: OnboardingData = {}): string[] {
   const tradeoffs: string[] = [];
-  const sortedScores = [...categoryScores].sort((a, b) => a.score - b.score);
+  const assessed = assessedFitLabels(preferences);
+  const sortedScores = categoryScores.filter(c => assessed.has(c.label)).sort((a, b) => a.score - b.score);
   const weakCategories = sortedScores.slice(0, 3);
 
   for (const cat of weakCategories) {
@@ -255,27 +256,27 @@ export function generateTradeoffs(location: Location, categoryScores: CategorySc
         case "climate":
           if (location.humidity_level && location.humidity_level > 75) {
             tradeoffs.push("High humidity levels may take adjustment");
-          } else if (location.avg_temp_winter && location.avg_temp_winter < 5) {
+          } else if (location.avg_temp_winter !== null && location.avg_temp_winter < 5) {
             tradeoffs.push("Cold winters require preparation");
           }
           break;
         case "cost":
-          if (location.cost_of_living_score && location.cost_of_living_score < 40) {
+          if (location.cost_of_living_score !== null && location.cost_of_living_score < 40) {
             tradeoffs.push("Higher cost of living than average");
           }
           break;
         case "safety":
-          if (location.safety_score && location.safety_score < 65) {
+          if (location.safety_score !== null && location.safety_score < 65) {
             tradeoffs.push("Safety considerations in some areas");
           }
           break;
         case "travel":
-          if (location.airport_connectivity_score && location.airport_connectivity_score < 60) {
+          if (location.airport_connectivity_score !== null && location.airport_connectivity_score < 60) {
             tradeoffs.push("Limited international flight connections");
           }
           break;
         case "community":
-          if (location.english_friendliness_score && location.english_friendliness_score < 60) {
+          if (location.english_friendliness_score !== null && location.english_friendliness_score < 60) {
             tradeoffs.push("Local language skills helpful for full integration");
           }
           break;
@@ -292,12 +293,12 @@ export function generateTradeoffs(location: Location, categoryScores: CategorySc
   }
 
   // Add bureaucracy tradeoff
-  if (location.bureaucracy_score && location.bureaucracy_score < 55) {
+  if (location.bureaucracy_score !== null && location.bureaucracy_score < 55) {
     tradeoffs.push("Bureaucracy can be challenging and slow");
   }
 
   // Add visa tradeoff
-  if (location.visa_friendliness_score && location.visa_friendliness_score < 60) {
+  if (location.visa_friendliness_score !== null && location.visa_friendliness_score < 60) {
     tradeoffs.push("Visa requirements may need planning");
   }
 

@@ -86,3 +86,18 @@ it("warns about a weak startup rating when a founder community was requested", (
   const place = { ...LOCATIONS[0], internet_quality_score: 95, startup_ecosystem_score: 0 };
   expect(scoreLocations([place], { communityVibes: ["startup"] })[0].tradeoffs).toContain("Low startup-ecosystem rating for your founder-community preference");
 });
+
+it("does not let unanswered categories hide a remote-work weakness", () => {
+  const place = { ...LOCATIONS[0], internet_quality_score: 55 };
+  expect(scoreLocations([place], { workStyle: "remote" })[0].tradeoffs).toContain("Low internet-quality rating may affect remote work");
+});
+
+it.each([0, 55])("shows airport weakness at rating %s when airport access matters", airport_connectivity_score => {
+  const place = { ...LOCATIONS[0], airport_connectivity_score };
+  expect(scoreLocations([place], { airportImportance: "essential" })[0].tradeoffs).toContain("Limited international flight connections");
+});
+
+it("does not describe an unassessed climate as a preference mismatch", () => {
+  const place = { ...LOCATIONS[0], humidity_level: 95, internet_quality_score: 95 };
+  expect(scoreLocations([place], { workStyle: "remote" })[0].tradeoffs).not.toContain("High humidity levels may take adjustment");
+});
