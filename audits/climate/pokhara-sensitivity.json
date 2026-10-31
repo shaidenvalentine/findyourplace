@@ -1,0 +1,200 @@
+{
+  "datasetApplied": false,
+  "source": "https://www.nodc.noaa.gov/archive/arc0216/0253808/1.1/data/0-data/Region-2-WMO-Normals-9120/Nepal/CSV/Pokhara_44434.csv",
+  "profiles": [
+    {
+      "profile": "coldMountains",
+      "before": {
+        "pokhara": {
+          "rank": 9,
+          "score": 89
+        },
+        "topFive": [
+          "bansko-bulgaria",
+          "almaty-kazakhstan",
+          "bariloche-argentina",
+          "lake-bled-slovenia",
+          "cusco-peru"
+        ],
+        "circuit": [
+          {
+            "id": "pokhara-nepal",
+            "score": 96
+          },
+          {
+            "id": "cusco-peru",
+            "score": 91
+          },
+          {
+            "id": "la-paz-bolivia",
+            "score": 88
+          },
+          {
+            "id": "kathmandu-nepal",
+            "score": 90
+          }
+        ]
+      },
+      "proposed": {
+        "pokhara": {
+          "rank": 9,
+          "score": 89
+        },
+        "topFive": [
+          "bansko-bulgaria",
+          "almaty-kazakhstan",
+          "bariloche-argentina",
+          "lake-bled-slovenia",
+          "cusco-peru"
+        ],
+        "circuit": [
+          {
+            "id": "pokhara-nepal",
+            "score": 94
+          },
+          {
+            "id": "cusco-peru",
+            "score": 91
+          },
+          {
+            "id": "la-paz-bolivia",
+            "score": 88
+          },
+          {
+            "id": "kathmandu-nepal",
+            "score": 90
+          }
+        ]
+      }
+    },
+    {
+      "profile": "tropicalBudget",
+      "before": {
+        "pokhara": {
+          "rank": 105,
+          "score": 52
+        },
+        "topFive": [
+          "ho-chi-minh-city-vietnam",
+          "bangkok-thailand",
+          "kuala-lumpur-malaysia",
+          "da-nang-vietnam",
+          "chiang-mai-thailand"
+        ],
+        "circuit": [
+          {
+            "id": "ho-chi-minh-city-vietnam",
+            "score": 88
+          },
+          {
+            "id": "da-nang-vietnam",
+            "score": 91
+          },
+          {
+            "id": "chiang-mai-thailand",
+            "score": 93
+          },
+          {
+            "id": "kuala-lumpur-malaysia",
+            "score": 88
+          }
+        ]
+      },
+      "proposed": {
+        "pokhara": {
+          "rank": 55,
+          "score": 72
+        },
+        "topFive": [
+          "ho-chi-minh-city-vietnam",
+          "bangkok-thailand",
+          "kuala-lumpur-malaysia",
+          "da-nang-vietnam",
+          "chiang-mai-thailand"
+        ],
+        "circuit": [
+          {
+            "id": "ho-chi-minh-city-vietnam",
+            "score": 88
+          },
+          {
+            "id": "da-nang-vietnam",
+            "score": 91
+          },
+          {
+            "id": "chiang-mai-thailand",
+            "score": 93
+          },
+          {
+            "id": "kuala-lumpur-malaysia",
+            "score": 88
+          }
+        ]
+      }
+    },
+    {
+      "profile": "temperate",
+      "before": {
+        "pokhara": {
+          "rank": 5,
+          "score": 89
+        },
+        "topFive": [
+          "madrid-spain",
+          "san-diego-united-states",
+          "adelaide-australia",
+          "charleston-united-states",
+          "pokhara-nepal"
+        ],
+        "circuit": null
+      },
+      "proposed": {
+        "pokhara": {
+          "rank": 5,
+          "score": 89
+        },
+        "topFive": [
+          "madrid-spain",
+          "san-diego-united-states",
+          "adelaide-australia",
+          "charleston-united-states",
+          "pokhara-nepal"
+        ],
+        "circuit": null
+      }
+    },
+    {
+      "profile": "remoteOnly",
+      "before": {
+        "pokhara": {
+          "rank": 228,
+          "score": 69
+        },
+        "topFive": [
+          "seoul-south-korea",
+          "singapore-singapore",
+          "busan-south-korea",
+          "tokyo-japan",
+          "osaka-japan"
+        ],
+        "circuit": null
+      },
+      "proposed": {
+        "pokhara": {
+          "rank": 228,
+          "score": 69
+        },
+        "topFive": [
+          "seoul-south-korea",
+          "singapore-singapore",
+          "busan-south-korea",
+          "tokyo-japan",
+          "osaka-japan"
+        ],
+        "circuit": null
+      }
+    }
+  ],
+  "evaluated_commit": "06a2f95",
+  "interpretation": "Exploratory model sensitivity only; no expected-place labels or human relevance judgments. Tropical score jump crosses the existing winter-temperature penalty threshold of14C."
+}
