@@ -1,0 +1,42 @@
+{
+  "location_id": "pokhara-nepal",
+  "source_url": "https://www.nodc.noaa.gov/archive/arc0216/0253808/1.1/data/0-data/Region-2-WMO-Normals-9120/Nepal/CSV/Pokhara_44434.csv",
+  "retrieved_date": "2026-10-31",
+  "source_sha256": "b2abe7407a0990dc7832e5d7b5e0c33dfde97b02de3e5202a8eb5e4b9925467b",
+  "source_title": "WMO Climate Normals 1991\u20132020",
+  "station": "POKHARA",
+  "wmo_station": "44434",
+  "station_height_m": 827,
+  "parameter": "Daily_Mean_Temperature",
+  "unit": "degrees Celsius",
+  "months_order": "January through December",
+  "monthly_normals": [
+    13.5,
+    16.2,
+    20.1,
+    23.1,
+    24.6,
+    26.0,
+    26.4,
+    26.4,
+    25.5,
+    22.6,
+    18.4,
+    14.7
+  ],
+  "derived_three_month_means": {
+    "JJA": 26.27,
+    "DJF": 14.8
+  },
+  "existing_dataset": {
+    "avg_temp_summer": 29,
+    "avg_temp_winter": 12
+  },
+  "status": "source_verified_not_applied",
+  "limitations": [
+    "Station normals describe a historical baseline, not a forecast or every neighborhood.",
+    "Existing summer/winter fields lack a documented statistic and reference period. Derived JJA/DJF daily means are not directly equivalent until that definition is fixed.",
+    "No sunshine-days, wellness, safety, budget or other attributes were verified."
+  ],
+  "next_step": "Define temperature field semantics and characterize ranking effects before applying. Monthly normals can replace coarse seasonal interpolation for this station once integrated."
+}
