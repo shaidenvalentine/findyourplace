@@ -158,10 +158,12 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
   for (const cat of topCategories) {
     switch (cat.category) {
       case "climate":
-        if (location.sunshine_days && location.sunshine_days > 250) {
-          reasons.push(`${location.sunshine_days}+ sunny days per year for excellent weather`);
-        } else if (location.climate_score && location.climate_score > 75) {
-          reasons.push("Ideal climate conditions matching your preferences");
+        // Explain the temperature fields the engine actually uses. Sunshine and
+        // the generic climate rating do not establish this person's climate fit.
+        if (preferences.preferredClimate
+          && typeof location.avg_temp_winter === "number" && Number.isFinite(location.avg_temp_winter)
+          && typeof location.avg_temp_summer === "number" && Number.isFinite(location.avg_temp_summer)) {
+          reasons.push(`Dataset seasonal averages: winter ${location.avg_temp_winter}°C, summer ${location.avg_temp_summer}°C`);
         }
         break;
       case "nature": {
