@@ -291,9 +291,13 @@ export function fitConstraints(loc: Location, p: OnboardingData, locations: Loca
     failures.push({ factor: 0.55, reason: "Beach access does not meet your beach requirement" });
   if (p.beachMountain === "mountains" && f("mountain_access_score", 0) < 30)
     failures.push({ factor: 0.7, reason: "Limited mountain access conflicts with your preference" });
-  if (p.preferredClimate === "tropical" && num(loc.avg_temp_winter, 10) < 14)
+  // A scoring prior is not an observation: missing temperatures cannot establish
+  // a factual climate conflict or justify an additional constraint penalty.
+  const winter = loc.avg_temp_winter;
+  const summer = loc.avg_temp_summer;
+  if (p.preferredClimate === "tropical" && typeof winter === "number" && Number.isFinite(winter) && winter < 14)
     failures.push({ factor: 0.6, reason: "Winter temperatures conflict with your tropical climate preference" });
-  if (p.preferredClimate === "cold" && num(loc.avg_temp_summer, 25) > 30)
+  if (p.preferredClimate === "cold" && typeof summer === "number" && Number.isFinite(summer) && summer > 30)
     failures.push({ factor: 0.65, reason: "Hot summers conflict with your cool climate preference" });
   const budgetCeiling = budgetCeilingFor(p);
   const estimate = loc.monthly_budget_usd;
