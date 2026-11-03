@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { normalizeProfileHeuristic } from "./profileNormalizer";
 
 describe("conservative heuristic preferences", () => {
+  it.each(["I am a freelance chef.", "I work as a freelance photographer.", "I am a freelance fitness instructor."])("does not infer remote work from freelance employment: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.workStyle).toBeUndefined();
+  });
+  it.each(["I freelance remotely.", "I work from anywhere.", "I run an online business."])("retains explicit remote work signals: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.workStyle).toBe("remote");
+  });
   it("recognizes common plural terrain words without substring matches", () => {
     expect(normalizeProfileHeuristic("I love beaches.", "").inputs.beachMountain).toBe("beach");
     expect(normalizeProfileHeuristic("I enjoy mountains and trails.", "").inputs.beachMountain).toBe("mountains");

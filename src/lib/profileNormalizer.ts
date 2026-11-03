@@ -51,7 +51,8 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   if (has("urban", "city life", "walkable")) inputs.outdoorUrban = "urban";
 
   // 4 — work
-  if (has("remote", "remotely", "work from anywhere", "freelance", "online business")) inputs.workStyle = "remote";
+  // Freelance describes employment, not whether the work can be done remotely.
+  if (has("remote", "remotely", "work from anywhere", "online business")) inputs.workStyle = "remote";
   // 5 — community
   const vibes: NonNullable<ExtractedProfile["communityVibes"]> = [];
   if (has("nomad", "remote community", "coworking")) vibes.push("digital-nomad");
