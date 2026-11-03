@@ -33,7 +33,8 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
 
   // 2 — climate
   if (has("tropical", "warm weather", "hot climate", "humid", "beach weather")) inputs.preferredClimate = "tropical";
-  else if (has("mediterranean", "mild", "sunny")) inputs.preferredClimate = "mediterranean";
+  // Sunshine does not imply temperature or a Mediterranean climate.
+  else if (has("mediterranean", "mild")) inputs.preferredClimate = "mediterranean";
   else if (has("cold", "snow", "winter", "crisp")) inputs.preferredClimate = "cold";
   else if (has("four seasons", "temperate", "moderate climate")) inputs.preferredClimate = "temperate";
 

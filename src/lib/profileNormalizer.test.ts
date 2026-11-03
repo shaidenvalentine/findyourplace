@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { normalizeProfileHeuristic } from "./profileNormalizer";
 
 describe("conservative heuristic preferences", () => {
+  it("does not invent a temperature preference from sunshine alone", () => {
+    expect(normalizeProfileHeuristic("I like sunny days.", "").inputs.preferredClimate).toBeUndefined();
+  });
+  it.each([
+    ["I love sunny days and cold weather.", "cold"],
+    ["I want four seasons with sunny days.", "temperate"],
+  ])("does not let sunshine override explicit climate preference: %s", (text, climate) => {
+    expect(normalizeProfileHeuristic(text, "").inputs.preferredClimate).toBe(climate);
+  });
   it.each(["I am a freelance chef.", "I work as a freelance photographer.", "I am a freelance fitness instructor."])("does not infer remote work from freelance employment: %s", text => {
     expect(normalizeProfileHeuristic(text, "").inputs.workStyle).toBeUndefined();
   });
