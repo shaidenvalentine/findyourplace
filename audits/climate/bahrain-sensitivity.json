@@ -1,0 +1,133 @@
+{
+  "datasetApplied": false,
+  "source": "https://ds.data.jma.go.jp/gmd/tcc/tcc/products/climate/climatview/graph_mkhtml_nrm.php?e=7&k=0&m=9&n=41150&r=1&s=1&y=2026",
+  "rows": [
+    {
+      "profile": "tropical",
+      "before": {
+        "score": 76,
+        "rank": 57,
+        "topFive": [
+          "kuala-lumpur-malaysia",
+          "jeddah-saudi-arabia",
+          "dubai-uae",
+          "santa-marta-colombia",
+          "lagos-nigeria"
+        ]
+      },
+      "proposed": {
+        "score": 72,
+        "rank": 72,
+        "topFive": [
+          "kuala-lumpur-malaysia",
+          "jeddah-saudi-arabia",
+          "dubai-uae",
+          "santa-marta-colombia",
+          "lagos-nigeria"
+        ]
+      }
+    },
+    {
+      "profile": "mediterranean",
+      "before": {
+        "score": 90,
+        "rank": 4,
+        "topFive": [
+          "santo-domingo-dominican-republic",
+          "da-nang-vietnam",
+          "vientiane-laos",
+          "bahrain-bahrain",
+          "barbados-barbados"
+        ]
+      },
+      "proposed": {
+        "score": 86,
+        "rank": 38,
+        "topFive": [
+          "santo-domingo-dominican-republic",
+          "da-nang-vietnam",
+          "vientiane-laos",
+          "barbados-barbados",
+          "cabo-san-lucas-mexico"
+        ]
+      }
+    },
+    {
+      "profile": "temperate",
+      "before": {
+        "score": 71,
+        "rank": 162,
+        "topFive": [
+          "madrid-spain",
+          "san-diego-united-states",
+          "adelaide-australia",
+          "charleston-united-states",
+          "pokhara-nepal"
+        ]
+      },
+      "proposed": {
+        "score": 74,
+        "rank": 134,
+        "topFive": [
+          "madrid-spain",
+          "san-diego-united-states",
+          "adelaide-australia",
+          "charleston-united-states",
+          "pokhara-nepal"
+        ]
+      }
+    },
+    {
+      "profile": "cold",
+      "before": {
+        "score": 42,
+        "rank": 224,
+        "topFive": [
+          "chicago-united-states",
+          "munich-germany",
+          "almaty-kazakhstan",
+          "hamburg-germany",
+          "dublin-ireland"
+        ]
+      },
+      "proposed": {
+        "score": 42,
+        "rank": 224,
+        "topFive": [
+          "chicago-united-states",
+          "munich-germany",
+          "almaty-kazakhstan",
+          "hamburg-germany",
+          "dublin-ireland"
+        ]
+      }
+    },
+    {
+      "profile": "remoteOnly",
+      "before": {
+        "score": 81,
+        "rank": 101,
+        "topFive": [
+          "seoul-south-korea",
+          "singapore-singapore",
+          "busan-south-korea",
+          "tokyo-japan",
+          "osaka-japan"
+        ]
+      },
+      "proposed": {
+        "score": 81,
+        "rank": 101,
+        "topFive": [
+          "seoul-south-korea",
+          "singapore-singapore",
+          "busan-south-korea",
+          "tokyo-japan",
+          "osaka-japan"
+        ]
+      }
+    }
+  ],
+  "evaluated_commit": "b31f336",
+  "interpretation": "Sensitivity experiment only. Mediterranean preference currently means a warmth target, not rainfall seasonality or an independently validated climate classification. Do not interpret these ranks as verified suitability."
+}
