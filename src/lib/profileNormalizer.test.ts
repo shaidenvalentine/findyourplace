@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { normalizeProfileHeuristic } from "./profileNormalizer";
 
 describe("conservative heuristic preferences", () => {
+  it.each(["I enjoy premium coffee.", "I work in luxury hospitality.", "I have expensive taste.", "I have a high budget."])("does not turn taste or an unspecified high budget into no spending ceiling: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.budgetRange).toBeUndefined();
+  });
+  it.each(["My budget is unlimited.", "I have an unlimited budget."])("retains explicit unlimited budgets: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.budgetRange).toBe("luxury");
+  });
+  it("does not reverse a rejected unlimited budget", () => {
+    expect(normalizeProfileHeuristic("I do not have an unlimited budget.", "").inputs.budgetRange).toBeUndefined();
+  });
   it("does not invent a temperature preference from sunshine alone", () => {
     expect(normalizeProfileHeuristic("I like sunny days.", "").inputs.preferredClimate).toBeUndefined();
   });

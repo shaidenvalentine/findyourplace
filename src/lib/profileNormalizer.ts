@@ -64,7 +64,9 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
 
   // 6 — money / tax
   if (has("tight budget", "affordable", "cheap", "frugal", "stretch")) inputs.budgetRange = "budget";
-  else if (has("luxury", "high budget", "no budget", "premium", "expensive taste")) inputs.budgetRange = "luxury";
+  // This enum means no spending ceiling in the quiz, not premium taste or a
+  // high-but-unspecified amount. Leave ambiguous amounts for preference review.
+  else if (has("unlimited budget", "budget is unlimited", "unrestricted budget")) inputs.budgetRange = "luxury";
   // Recognize explicit indifference before the positive tax keyword. Keep the
   // negation tied to taxes so unrelated preferences cannot reverse this signal.
   const taxText = t.replace(/[’‘]/g, "'");
