@@ -256,10 +256,12 @@ export function generateTradeoffs(location: Location, categoryScores: CategorySc
     if (cat.score < 60) {
       switch (cat.category) {
         case "climate":
-          if (location.humidity_level && location.humidity_level > 75) {
-            tradeoffs.push("High humidity levels may take adjustment");
-          } else if (location.avg_temp_winter !== null && location.avg_temp_winter < 5) {
-            tradeoffs.push("Cold winters require preparation");
+          // Humidity is not part of the climate fit; explain the scored
+          // temperature mismatch only when both seasonal observations exist.
+          if (preferences.preferredClimate
+            && typeof location.avg_temp_winter === "number" && Number.isFinite(location.avg_temp_winter)
+            && typeof location.avg_temp_summer === "number" && Number.isFinite(location.avg_temp_summer)) {
+            tradeoffs.push(`Seasonal temperature averages differ from your ${preferences.preferredClimate} climate preference`);
           }
           break;
         case "cost":
