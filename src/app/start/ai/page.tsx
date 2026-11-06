@@ -193,8 +193,8 @@ function ConfirmStep({
     <div className="animate-fade-up">
       <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Here&apos;s what we picked up</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        {usedModel ? "Read by our AI." : "Read from your profile."} Tap any row to fix it — this is
-        exactly what your match is built on.
+        {usedModel ? "Review the preferences we found." : "We found some preferences, but may have missed details."}
+        {" "}Check every row and add anything missing before continuing. Your matches use the preferences shown below.
       </p>
 
       <div className="mt-5">
