@@ -23,7 +23,10 @@ describe("conservative heuristic preferences", () => {
   it.each(["I am a freelance chef.", "I work as a freelance photographer.", "I am a freelance fitness instructor."])("does not infer remote work from freelance employment: %s", text => {
     expect(normalizeProfileHeuristic(text, "").inputs.workStyle).toBeUndefined();
   });
-  it.each(["I freelance remotely.", "I work from anywhere.", "I run an online business."])("retains explicit remote work signals: %s", text => {
+  it.each(["I love remote islands.", "I enjoy remote mountain villages.", "I remotely control a telescope.", "I work on remote sensing."])("does not confuse remoteness with remote employment: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.workStyle).toBeUndefined();
+  });
+  it.each(["I freelance remotely.", "I work from anywhere.", "I run an online business.", "I work remotely.", "My job is remote.", "I have a remote job.", "I am a remote worker."])("retains explicit remote work signals: %s", text => {
     expect(normalizeProfileHeuristic(text, "").inputs.workStyle).toBe("remote");
   });
   it("recognizes common plural terrain words without substring matches", () => {

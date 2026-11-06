@@ -53,7 +53,11 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
 
   // 4 — work
   // Freelance describes employment, not whether the work can be done remotely.
-  if (has("remote", "remotely", "work from anywhere", "online business")) inputs.workStyle = "remote";
+  // Likewise, remote scenery or remotely operated equipment says nothing about
+  // employment. Attach remoteness to work before using it to rank destinations.
+  const remoteEmployment = affirmative.some(c =>
+    /\b(?:remote (?:work|worker|job|role)|(?:work|working|freelance|freelancing) (?:fully |entirely )?remotely|(?:work|job|role) is (?:fully |entirely )?remote)\b/.test(c));
+  if (remoteEmployment || has("work from anywhere", "online business")) inputs.workStyle = "remote";
   // 5 — community
   const vibes: NonNullable<ExtractedProfile["communityVibes"]> = [];
   if (has("nomad", "remote community", "coworking")) vibes.push("digital-nomad");
