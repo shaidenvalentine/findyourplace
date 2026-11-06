@@ -117,6 +117,18 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   if (has("beach is non-negotiable", "beach is essential", "must be near a beach", "must have beach access")) mustHaves.push("beach");
   if (mustHaves.length) inputs.mustHaves = [...new Set(mustHaves)].slice(0, 3);
 
+  // Avoidance clauses were excluded from positive preference matching above.
+  // Recover only complete, unambiguous statements for supported deal-breakers;
+  // do not guess at conditional, historical or third-party preferences.
+  const dealBreakers: NonNullable<ExtractedProfile["dealBreakers"]> = [];
+  for (const clause of clauses) {
+    const match = clause.trim().replace(/\s+/g, " ").match(
+      /^(?:(?:i|we|she|he|they) )?(?:avoids?|(?:wants?|needs?) to avoid|must avoid) (expensive|unsafe|high[- ]crime) (?:places|cities|areas|destinations)$/,
+    );
+    if (match) dealBreakers.push(match[1] === "expensive" ? "expensive" : "high-crime");
+  }
+  if (dealBreakers.length) inputs.dealBreakers = [...new Set(dealBreakers)];
+
   return { inputs, readback: buildReadback(inputs) };
 }
 

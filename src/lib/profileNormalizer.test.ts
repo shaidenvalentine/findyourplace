@@ -2,6 +2,23 @@ import { describe, expect, it } from "vitest";
 import { normalizeProfileHeuristic } from "./profileNormalizer";
 
 describe("conservative heuristic preferences", () => {
+  it.each([
+    ["I want to avoid expensive places.", "expensive"],
+    ["She avoids high-crime cities.", "high-crime"],
+    ["I must avoid unsafe areas.", "high-crime"],
+    ["Avoid expensive destinations.", "expensive"],
+  ])("preserves explicit supported avoidances: %s", (text, value) => {
+    expect(normalizeProfileHeuristic(text, "").inputs.dealBreakers).toEqual([value]);
+  });
+  it.each([
+    "I don't avoid expensive places.",
+    "I used to avoid expensive places.",
+    "I avoid expensive places unless they have good healthcare.",
+    "My friend avoids unsafe areas.",
+    "I enjoy expensive places.",
+  ])("does not invent an avoidance from negation, history or someone else: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.dealBreakers).toBeUndefined();
+  });
   it.each(["I enjoy premium coffee.", "I work in luxury hospitality.", "I have expensive taste.", "I have a high budget."])("does not turn taste or an unspecified high budget into no spending ceiling: %s", text => {
     expect(normalizeProfileHeuristic(text, "").inputs.budgetRange).toBeUndefined();
   });

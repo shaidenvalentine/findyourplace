@@ -37,5 +37,10 @@
     "Dataset factual accuracy",
     "Candidate purchase delivery"
   ],
-  "production_hold": true
+  "production_hold": true,
+  "follow_up": {
+    "date": "2026-11-06",
+    "change": "Fallback now recognizes complete affirmative avoidance statements for expensive or unsafe/high-crime places. Negative, historical, conditional and friend-subject examples are omitted. This only fills existing supported dealBreakers; named geographic exclusions and hard filtering remain unimplemented.",
+    "validation": "Four missing-signal failures reproduced before fix; all 341 application tests pass; TypeScript and targeted ESLint pass. No live model or independent relevance validation."
+  }
 }
