@@ -1,0 +1,41 @@
+{
+  "reviewed_at": "2026-11-06",
+  "candidate_commit": "72ad299",
+  "scope": "Static trace of exclusion capture through extraction and ranking; no customer data or production mutation",
+  "findings": [
+    {
+      "area": "Geographic dislikes",
+      "evidence": [
+        "src/lib/profileExtractionSchema.ts",
+        "src/components/entry/EditableReadback.tsx",
+        "src/types/onboarding.ts"
+      ],
+      "observation": "No structured rejected-city or rejected-country field. Supported dealBreakers are high-crime and expensive only.",
+      "launch_validation": "Ask testers for rejected places before ranking; record whether each reason was expressible. Do not label missing inputs an extraction success."
+    },
+    {
+      "area": "Fallback extraction",
+      "evidence": [
+        "src/lib/profileNormalizer.ts"
+      ],
+      "observation": "Heuristic never sets dealBreakers. Negated clauses are generally omitted, so an explicit avoidance may be absent until the user edits the review.",
+      "launch_validation": "Compare explicit avoidances with confirmed review fields for both model success and fallback. Fallback must not silently imply all constraints were understood."
+    },
+    {
+      "area": "Constraint enforcement",
+      "evidence": [
+        "src/lib/quiz.ts",
+        "src/lib/match/engine.ts"
+      ],
+      "observation": "Quiz calls these hard deal-breakers but subtitle says places are pushed down. Safety and affordability use multipliers; rankLocationsV2 ranks candidates rather than removing constraint failures.",
+      "launch_validation": "Agree and test whether each field is a preference or a true exclusion. True exclusions must not be returned as qualifying recommendations, even when fewer than five qualify."
+    }
+  ],
+  "not_validated": [
+    "Independent recommendation relevance",
+    "Live model extraction",
+    "Dataset factual accuracy",
+    "Candidate purchase delivery"
+  ],
+  "production_hold": true
+}
