@@ -75,7 +75,7 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   // negation tied to taxes so unrelated preferences cannot reverse this signal.
   const taxText = t.replace(/[’‘]/g, "'");
   const taxIsNotPriority = [
-    /\b(?:low[- ]+)?tax(?:es|ation)?\s+(?:(?:is|are)\s+not|isn't|aren't)\s+(?:(?:a|an|the|my|top|major|big|high)\s+)*(?:priority|concern|factor|important)\b/,
+    /\b(?:low[- ]+)?tax(?:es|ation)?\s+(?:(?:is|are)\s+not|isn't|aren't)\s+(?:(?:a|an|the|my|top|major|big|high)\s+)*(?:priorit(?:y|ies)|concerns?|factors?|important)\b/,
     /\b(?:low[- ]+)?tax(?:es|ation)?\s+(?:do(?:es)?\s+not|don't|doesn't)\s+matter\b/,
     /\b(?:do\s+not|don't)\s+care\s+about\s+(?:low\s+)?tax(?:es|ation)?\b/,
     /\bnot\s+(?:particularly\s+|very\s+)?tax[- ]sensitive\b/,

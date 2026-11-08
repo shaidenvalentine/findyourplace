@@ -86,6 +86,16 @@ describe("conservative heuristic preferences", () => {
 });
 
 describe("profile tax sensitivity", () => {
+  it("captures explicit low-priority taxes in a compound statement without reversing climate", () => {
+    const { inputs } = normalizeProfileHeuristic(
+      "I work remotely and want a quiet coastal town where I can surf year-round, avoid cold winters, and live on US$2,000 per month. Nightlife and low taxes are not priorities.",
+      "Chicago"
+    );
+
+    expect(inputs.taxSensitivity).toBe("not-sensitive");
+    expect(inputs.preferredClimate).toBeUndefined();
+  });
+
   it.each([
     "Taxes are not a priority. I work remotely and love the beach.",
     "Tax is not important to me.",
