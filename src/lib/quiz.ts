@@ -216,8 +216,8 @@ export const DEEP_QUIZ: QuizQuestion[] = [
   },
   {
     key: "dealBreakers",
-    title: "Any hard deal-breakers?",
-    subtitle: "We'll push these places down hard.",
+    title: "What would you prefer to avoid?",
+    subtitle: "These preferences lower a place's ranking; they don't exclude it from your results.",
     type: "multi",
     options: [
       { value: "high-crime", label: "Unsafe areas" },
