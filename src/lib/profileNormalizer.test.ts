@@ -3,6 +3,13 @@ import { normalizeProfileHeuristic } from "./profileNormalizer";
 
 describe("conservative heuristic preferences", () => {
   it.each([
+    ["I avoid expensive or unsafe places.", ["expensive", "high-crime"]],
+    ["We need to avoid high-crime areas and expensive cities.", ["high-crime", "expensive"]],
+    ["Avoid unsafe and high crime destinations.", ["high-crime"]],
+  ])("keeps both supported avoidances without duplicates: %s", (text, expected) => {
+    expect(normalizeProfileHeuristic(text, "").inputs.dealBreakers).toEqual(expected);
+  });
+  it.each([
     ["I want to avoid expensive places.", "expensive"],
     ["She avoids high-crime cities.", "high-crime"],
     ["I must avoid unsafe areas.", "high-crime"],
@@ -15,6 +22,9 @@ describe("conservative heuristic preferences", () => {
     "I used to avoid expensive places.",
     "I avoid expensive places unless they have good healthcare.",
     "My friend avoids unsafe areas.",
+    "I do not avoid expensive or unsafe places.",
+    "I avoid expensive and unsafe cities unless work requires it.",
+    "My friend avoids expensive and unsafe areas.",
     "I enjoy expensive places.",
   ])("does not invent an avoidance from negation, history or someone else: %s", text => {
     expect(normalizeProfileHeuristic(text, "").inputs.dealBreakers).toBeUndefined();

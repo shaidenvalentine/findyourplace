@@ -121,11 +121,19 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   // Recover only complete, unambiguous statements for supported deal-breakers;
   // do not guess at conditional, historical or third-party preferences.
   const dealBreakers: NonNullable<ExtractedProfile["dealBreakers"]> = [];
+  const risk = "(expensive|unsafe|high[- ]crime)";
+  const place = "(?:places|cities|areas|destinations)";
+  // A pair can share a noun ("unsafe or expensive cities") or use one each.
+  const avoidance = new RegExp(
+    `^(?:(?:i|we|she|he|they) )?(?:avoids?|(?:wants?|needs?) to avoid|must avoid) ` +
+    `${risk}(?:(?: ${place})? (?:and|or) ${risk})? ${place}$`,
+  );
   for (const clause of clauses) {
-    const match = clause.trim().replace(/\s+/g, " ").match(
-      /^(?:(?:i|we|she|he|they) )?(?:avoids?|(?:wants?|needs?) to avoid|must avoid) (expensive|unsafe|high[- ]crime) (?:places|cities|areas|destinations)$/,
-    );
-    if (match) dealBreakers.push(match[1] === "expensive" ? "expensive" : "high-crime");
+    const match = clause.trim().replace(/\s+/g, " ").match(avoidance);
+    if (!match) continue;
+    for (const term of match.slice(1)) {
+      if (term) dealBreakers.push(term === "expensive" ? "expensive" : "high-crime");
+    }
   }
   if (dealBreakers.length) inputs.dealBreakers = [...new Set(dealBreakers)];
 
