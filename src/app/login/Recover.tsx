@@ -28,7 +28,7 @@ export function Recover({returning}:{returning:boolean}) {
       else if (res.status === 400) setError("Check the details and try again.");
       else throw new Error();
     } catch {
-      setError("Sign-in is unavailable right now. Use the link on your receipt or try again later.");
+      setError("We couldn’t confirm sign-in. Try again in a minute or contact support below.");
     } finally { setBusy(false); }
   }
 
@@ -37,7 +37,7 @@ export function Recover({returning}:{returning:boolean}) {
       <Input type="email" value={email} onChange={e => setEmail(e.target.value)} required readOnly={checking || busy} autoComplete="email" />
     </label>
     {checking && <>
-      <p role="status" className="text-sm text-muted-foreground">Check your email for a sign-in code. It expires in 10 minutes.</p>
+      <p role="status" className="text-sm text-muted-foreground">Check your email for a sign-in code. It expires in 10 minutes. If you requested another code within a minute, use the previous one.</p>
       <label className="grid gap-2 text-sm">8-digit code
         <Input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" required value={code} onChange={e => setCode(e.target.value.trim())} />
       </label>

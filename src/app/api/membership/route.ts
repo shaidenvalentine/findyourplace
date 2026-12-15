@@ -1,5 +1,5 @@
 import { allow, endSession, localRequest, memberEmail, response } from "@/lib/server/member";
-import { accessible, checkout, config, offerOpen, portal, subscriptions } from "@/lib/server/membership";
+import { accessible, checkout, config, offerOpen, portal, reconcileMembership, subscriptions } from "@/lib/server/membership";
 import { LOCATIONS } from "@/data/locations";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { parsePlan } from "@/lib/planner";
@@ -22,14 +22,23 @@ export async function POST(req:Request) {
     const subs=await subscriptions(email,c);
     switch(body?.action){
       case "status":return response({active:subs.some(s=>accessible(s))});
+      case "restore":{
+        if(!await allow(req,"restore",email))return response({},429);
+        const latest=await reconcileMembership(c,email);
+        return response({active:latest.some(s=>accessible(s)),found:latest.some(s=>s.status!=="expired") || subs.some(s=>s.status!=="expired")});
+      }
       case "billing":{
         if(!subs.some(s=>s.subscription_id===body.id))return response({},403);
         return response({url:await portal(c,email,body.id)});
       }
       case "checkout":{
         if(!offerOpen() || body.confirm!==true)return response({},403);
-        if(subs.some(s=>s.status!=="expired"))return response({},409);
+        if(subs.some(s=>s.status!=="expired"))return response({existing:true},409);
         if(!await allow(req,"checkout",email))return response({},429);
+        // A lost confirmation must not turn into a duplicate payment when the
+        // local reservation expires. Never start checkout on a failed lookup.
+        const latest=await reconcileMembership(c,email);
+        if(latest.some(s=>s.status!=="expired"))return response({existing:true},409);
         const url=await checkout(c,email);
         return url?response({url}):response({},409);
       }

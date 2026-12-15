@@ -54,12 +54,15 @@ export async function subscriptions(email:string,c:Config){
   return result.data as Subscription[];
 }
 
-async function lemon(c:Config,path:string,body?:object) {
+async function lemonPage(c:Config,path:string,body?:object) {
   const r=await fetch("https://api.lemonsqueezy.com/v1/"+path,{
     headers:{Authorization:"Bearer "+c.key,Accept:"application/vnd.api+json","Content-Type":"application/vnd.api+json"},
     method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)});
   if(!r.ok)throw new Error("Lemon unavailable");
-  return (await r.json()).data;
+  return r.json();
+}
+async function lemon(c:Config,path:string,body?:object) {
+  return (await lemonPage(c,path,body)).data;
 }
 function hosted(raw:unknown){
   if(typeof raw!=="string")throw new Error("No link");
@@ -129,12 +132,36 @@ export async function receiveSubscription(raw:string,sig:string|null,c:Config){
     "subscription_expired","subscription_paused","subscription_unpaused"].includes(event?.meta?.event_name))return 200;
   const parsed=subscription.safeParse(event.data);
   if(!parsed.success)return 422;
-  const {attributes:a,id}=parsed.data;
+  const {attributes:a}=parsed.data;
   if(a.test_mode!==c.sandbox || String(a.store_id)!==c.store || String(a.variant_id)!==c.variant)return 200;
   const email=checkoutEmail(a.user_email);
   if(!email)return 422;
+  return await syncSubscription(parsed.data,email) ? 200 : 503;
+}
+
+async function syncSubscription(sub:z.infer<typeof subscription>,email:string){
+  const {id,attributes:a}=sub;
   const result=await getSupabaseAdmin()?.rpc("member_sync",{
-    sub_id:id,testing:c.sandbox,address:email,state:a.status,renewal:a.renews_at,ending:a.ends_at,changed:a.updated_at,
+    sub_id:id,testing:a.test_mode,address:email,state:a.status,renewal:a.renews_at,ending:a.ends_at,changed:a.updated_at,
   });
-  return !result || result.error?503:200;
+  // False from member_sync means an equal or newer event is already stored.
+  return !!result && !result.error && typeof result.data==="boolean";
+}
+
+// Called only for the address authenticated by the server session. Treat the
+// provider filter as a convenience and verify each record before writing.
+export async function reconcileMembership(c:Config,email:string) {
+  if(!email || checkoutEmail(email)!==email)throw new Error("Invalid account");
+  const page=await lemonPage(c,"subscriptions?filter[store_id]="+c.store+
+    "&filter[variant_id]="+c.variant+"&filter[user_email]="+encodeURIComponent(email)+"&page[size]=10");
+  const rows=z.array(subscription).max(10).parse(page.data);
+  if(page.links?.next || (page.meta?.page?.total ?? rows.length)!==rows.length || rows.length===10 && !page.meta?.page)
+    throw new Error("Incomplete subscription list");
+  for(const {attributes:a} of rows){
+    if(checkoutEmail(a.user_email)!==email || a.test_mode!==c.sandbox ||
+      String(a.store_id)!==c.store || String(a.variant_id)!==c.variant)throw new Error("Billing mismatch");
+  }
+  for(const sub of rows)if(!await syncSubscription(sub,email))throw new Error("Billing unavailable");
+  // Always read back after synchronization. Never grant access from a stale response.
+  return subscriptions(email,c);
 }

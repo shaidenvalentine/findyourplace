@@ -1,7 +1,6 @@
 import { supportHtml, supportText } from "@/lib/server/emailSupport";
 import { createHmac, randomInt } from "node:crypto";
 import { allow, localRequest, startSession } from "@/lib/server/member";
-import { after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getSessionSecret } from "@/lib/session/secret";
 import { checkoutEmail } from "@/lib/server/deliverResults";
@@ -22,19 +21,21 @@ export async function POST(req: Request) {
   if (body.code === undefined) {
     try {
       if (!await allow(req,"login",email)) return reply(429);
-    } catch { return reply(503); }
-    after(async () => {
       const code = String(randomInt(10000000, 100000000));
       const { data, error } = await db.rpc("issue_member_code", { address: email, proof: hash(code) });
-      if (error) console.error("Could not issue result code");
-      if (!data || error) return;
+      if (error) return reply(503);
+      // All addresses are eligible. A suppressed duplicate uses the previous code.
+      if (data === false) return reply(202);
+      if (data !== true) return reply(503);
       const text = "Your Find Your Place code is " + code + ". It expires in 10 minutes. Never share this code. If you didn’t request it, you can ignore this email.";
       if (!await sendEmail({ to: email, subject: "Your Find Your Place sign-in code",
         text: text + supportText, html: "<p>" + text + "</p>" + supportHtml })) {
-        console.error("Result code email failed");
+        // Remove only our own unsent challenge so an immediate retry works.
+        await db.from("result_codes").delete().eq("email",email).eq("digest",hash(code));
+        return reply(503);
       }
-    });
-    return reply(202);
+      return reply(202);
+    } catch { return reply(503); }
   }
   if (typeof body.code !== "string" || !/^\d{8}$/.test(body.code)) return reply(400);
   const check = await db.rpc("consume_result_code", { address: email, proof: hash(body.code) });

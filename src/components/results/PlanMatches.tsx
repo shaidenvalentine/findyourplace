@@ -22,10 +22,12 @@ export function PlanMatches({ ranking }: { ranking: RankedPlace[] }) {
     try {
       const saved = localStorage.getItem(PLAN_KEY);
       if (saved && !replace) { setReplace(true); return; }
-      const prior = saved && parsePlan(JSON.parse(saved), all);
+      let prior = null;
+      try { prior = saved && parsePlan(JSON.parse(saved), all); }
+      catch { /* The customer confirmed replacement of unreadable browser data. */ }
       localStorage.setItem(PLAN_KEY, JSON.stringify({...(prior || defaultPlan),ids}));
       logEvent("planner_save");
-      router.push("/planner");
+      router.push("/planner?source=report");
     } catch { setFailed(true); }
   }
 

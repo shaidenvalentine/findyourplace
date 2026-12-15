@@ -15,7 +15,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/planner" },
 };
 
-export default async function PlannerPage() {
+export default async function PlannerPage({searchParams}:{searchParams:Promise<{source?:string}>}) {
+  const fromReport=(await searchParams).source==="report";
   const email=await memberEmail(), c=config();
   const active=!!(email && c && (await subscriptions(email,c).catch(()=>[])).some(s=>accessible(s)));
   const record=active && email ? await getSupabaseAdmin()?.from("member_plans").select("plan").eq("email",email).maybeSingle():null;
@@ -27,7 +28,7 @@ export default async function PlannerPage() {
         <header className="flex h-16 items-center justify-between gap-3">
           <Link href="/" aria-label="Find Your Place home"><Logo /></Link><Link className="text-sm hover:underline" href="/dashboard">Account</Link>
         </header>
-        <Planner places={places} cloud={cloud} active={active} selling={offerOpen()} />
+        <Planner fromReport={fromReport} places={places} cloud={cloud} active={active} selling={offerOpen()} />
       </div>
     </main>
   );

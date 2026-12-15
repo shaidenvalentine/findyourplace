@@ -41,7 +41,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{re
         <p className="mt-3 break-all text-sm text-white/75">{email}</p>
         <nav className="mt-4 flex flex-wrap gap-5 text-sm text-teal-100 underline underline-offset-4"><Link href="/planner">Planner</Link><a href="#billing">Membership &amp; billing</a><Link href="/support">Email support</Link></nav>
       </div>
-      {returning && !active && <CheckMembership/>}
+      {returning && !current?.length && <CheckMembership/>}
       {save.error ? <p>We couldn’t load your saved places. Please refresh.</p> : info && plan ?
         <><section className="glass rounded-3xl p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl">Your cost watch</h2><Link className="underline" href="/planner">Edit shortlist</Link></div>
@@ -76,13 +76,15 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{re
           {!subs ? <p>Billing is unavailable. Please refresh or contact support.</p> : current?.length?current.map(s=>
             <div className="space-y-3" key={s.subscription_id}>
               <p>Plus · {s.status.replace("_"," ")}{s.status==="cancelled" && s.ends_at?" · Ends "+date(s.ends_at):s.status==="active" && s.renews_at?" · Renews "+date(s.renews_at):""}</p>
-              {!accessible(s) && <p>Plus access is inactive. Check billing for payment details.</p>}
+              {s.status==="past_due" ? <p>Your last renewal failed. Update your payment method in billing{s.renews_at?" before the next attempt on "+date(s.renews_at):""}. Please don’t buy another subscription.</p>
+                : !accessible(s) && <p>Plus access is inactive. Refresh billing if you’ve already paid.</p>}
               <AccountAction kind="billing" id={s.subscription_id} title={s.status==="cancelled"?"Manage billing":"Manage billing and cancel"}/>
               <p className="text-sm text-white/75">Open Lemon Squeezy to update your payment method or manage renewal. Cancelling stops the next renewal. Access continues until the end of your paid period.</p>
             </div>):returning?<p>Waiting for your billing status. Keep your receipt.</p>:offerOpen()?<>
-              <p>Plus · $9.99 USD/month</p><p className="text-sm">Save three places across devices. See seasonal comparisons, monthly ideas and in-app cost changes when estimates are revised. Use this account’s email at checkout.</p>
+              <p>Plus · $9.99 USD/month</p><p className="text-sm">Save three places across devices. See seasonal comparisons, monthly ideas and in-app cost changes when estimates are revised. Use this account’s email at checkout. <Link className="underline" href="/planner#compare-options">Compare options</Link></p>
               <AccountAction kind="checkout" title={c?.sandbox?"Open test checkout":"Continue to checkout"}/>
             </>:<p>Plus enrollment is currently closed.</p>}
+          {c && (!returning || current?.length) ? <AccountAction kind="restore" title={current?.length?"Refresh billing":"Already paid? Restore Plus"}/> : null}
           <p className="text-sm text-white/75">One-time reports stay yours after cancellation.</p>
         </section>
       </div>

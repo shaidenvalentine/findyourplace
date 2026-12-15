@@ -16,4 +16,12 @@ The optional USD 9.99 monthly plan includes saved shortlists, cost comparisons a
 
 The compiled app used isolated PostgreSQL-compatible storage, a local test mailbox and real Lemon Squeezy test mode. The first confirmation required a replay after a temporary relay failure. The second checkout automatically delivered subscription_created and subscription_updated with HTTP 200 and returned to the correct active account. Both subscriptions were cancelled from the customer portal and both cancellation updates succeeded. An older active event replay left the first account cancelled. The saved shortlist and monthly suggestions remained accessible through the paid period.
 
-The suite passed 476 tests, type checking, targeted lint and five local browser scenarios. Failed renewals and expiry were simulated. No live renewal, charge or refund was performed. The separate sender test reached the intended inbox. Production account and email paths still need verification at cutover.
+The sandbox run preceded the subscription lookup and retry changes below. The separate sender test reached the intended inbox. No live renewal, charge or refund was performed.
+
+## December 15 follow-up
+
+The revised build passed 528 tests, type checking, targeted lint and five local browser scenarios including an exact match between the report's first three places and the planner selections. An isolated browser rehearsal on the compiled app used synthetic email and billing responses. It covered 360px plan comparisons, both seasons, budget limits, duplicate places, device and account persistence, delayed confirmation, repeat checkout prevention, a signed past-due update, recovery, cancellation, expiry, sign-in delivery failure, support retry and logout. These simulations do not establish provider delivery or a real renewal.
+
+Before enabling enrollment, repeat hosted test checkout on this revision. Check the filtered subscription list with a new address and an existing subscriber. Delay a test notification, confirm that a return or Restore Plus recovers the account, and ensure retry cannot create a second charge. Verify the new renewal date from a signed subscription update. Check actual sign-in, support reply routing, report email, download and retrieval on another device with a controlled test address after deployment. Verify both existing reports remain accessible without re-scoring or guessing ownership.
+
+Plan for [Lemon Squeezy's shutdown](https://docs.lemonsqueezy.com/migration) before accepting recurring customers. Processing including renewals ends March 31, 2027. Confirm a migration path for existing subscriptions, payment details, customer portal links and event handling.

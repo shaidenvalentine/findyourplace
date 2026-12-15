@@ -13,33 +13,49 @@ import { logEvent } from "@/lib/analytics";
 const usd = (amount: number) => "$" + amount.toLocaleString("en-US");
 const control = "min-h-11 w-full rounded-xl border border-white/20 bg-[#101e29] px-3 text-base text-white";
 
-export function Planner({ places, cloud, active, selling }: { places: PlanPlace[]; cloud:Plan|null; active:boolean; selling:boolean }) {
+export function Planner({ places, cloud, active, selling, fromReport }: { fromReport:boolean; places: PlanPlace[]; cloud:Plan|null; active:boolean; selling:boolean }) {
   const [plan, setPlan] = useState(cloud??defaultPlan);
   const [status, setStatus] = useState("");
   const [voted, setVoted] = useState(false);
   const [ready, setReady] = useState(false);
   const byId = useMemo(() => new Map(places.map(p => [p.id,p])), [places]);
   const changed = useRef(false);
+  const dirty = useRef(false);
   const seen = useRef(false);
   const offer = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
+        let draft: Plan | null = null;
+        try {
+          const pending = sessionStorage.getItem("fyp_planner_draft");
+          if (pending) {
+            sessionStorage.removeItem("fyp_planner_draft");
+            if (!cloud && !fromReport) draft = parsePlan(JSON.parse(pending), new Set(byId.keys()));
+          }
+        } catch { /* Device storage may still work. */ }
+        if (draft) {
+          setPlan(draft);
+          dirty.current = true;
+          setStatus("Your comparison is back. Save it to keep this list.");
+          setReady(true);
+          return;
+        }
         const saved = localStorage.getItem(PLAN_KEY);
-        if (saved && !cloud) {
+        if (saved && (!cloud || fromReport)) {
           const value = parsePlan(JSON.parse(saved), new Set(byId.keys()));
           if (value) {
             setPlan(value);
-            setStatus("Saved shortlist restored on this device.");
+            setStatus(fromReport && cloud ? "Showing your report’s top three. Your account list is unchanged." : "Saved shortlist restored on this device.");
             logEvent("planner_restore");
-          } else setStatus("The saved list is unavailable. Showing examples.");
+          } else setStatus(cloud ? "The device list is unavailable. Showing your account list." : "The saved list is unavailable. Showing examples.");
         }
       } catch { setStatus("Couldn’t load a saved list. You can still compare places."); }
       setReady(true);
     }, 0);
     return () => clearTimeout(timer);
-  }, [byId,cloud]);
+  }, [byId,cloud,fromReport]);
 
   useEffect(() => {
     if (!offer.current || !("IntersectionObserver" in window)) return;
@@ -55,6 +71,7 @@ export function Planner({ places, cloud, active, selling }: { places: PlanPlace[
 
   function change(data: Partial<Plan>) {
     setPlan(prev => ({...prev, ...data}));
+    dirty.current=true;
     setStatus("Unsaved changes");
     if (!changed.current) {
       changed.current = true;
@@ -65,13 +82,14 @@ export function Planner({ places, cloud, active, selling }: { places: PlanPlace[
     try {
       if (clear) {
         localStorage.removeItem(PLAN_KEY);
-        setPlan(defaultPlan);
-        setStatus("Shortlist cleared. Showing examples.");
+        setPlan(cloud??defaultPlan);
+        setStatus(cloud?"Device list cleared. Showing your account list.":"Shortlist cleared. Showing examples.");
       } else {
         localStorage.setItem(PLAN_KEY, JSON.stringify(plan));
         setStatus("Saved in this browser. Open the planner here to return.");
         logEvent("planner_save");
       }
+      dirty.current=false;
     } catch { setStatus("Browser storage is unavailable. Your changes are only on this page."); }
   }
   const selected = plan.ids.flatMap(id => byId.get(id) ?? []);
@@ -148,7 +166,7 @@ export function Planner({ places, cloud, active, selling }: { places: PlanPlace[
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <Button variant="gradient" disabled={!ready} onClick={() => persist(false)}><Bookmark /> Save on this device</Button>
-        <Button variant="outline" disabled={!ready} onClick={() => persist(true)}><RotateCcw /> Clear list</Button>
+        <Button variant="outline" disabled={!ready} onClick={() => persist(true)}><RotateCcw /> {cloud?"Clear device list":"Clear list"}</Button>
         {active && ready && <AccountAction kind="save" plan={plan} title="Save to account"/>}
         {cloud && <Button variant="outline" onClick={()=>{
           try{
@@ -160,6 +178,29 @@ export function Planner({ places, cloud, active, selling }: { places: PlanPlace[
         <span role="status" className="text-sm text-teal-100">{status}</span>
       </div>
       <p className="mt-4 max-w-3xl text-sm leading-relaxed text-white/70">Costs are estimates in USD. Temperatures use local summer and winter averages. Season changes the temperature shown. The comparison uses your budget and selected priority. These are planning estimates, so check current prices and weather before booking.</p>
+      {(active || selling) && <section className="glass mt-10 rounded-3xl p-5 sm:p-7" aria-labelledby="compare-options">
+        <h2 id="compare-options" className="text-2xl">What’s included?</h2>
+        <p className="mt-2 text-sm leading-relaxed text-white/80">The report and Plus are separate purchases. Choose either one, both, or keep comparing for free.</p>
+        <table className="mt-5 w-full table-fixed text-left text-xs leading-relaxed sm:text-sm">
+          <caption className="sr-only">Compare the free planner, one-time report and monthly membership</caption>
+          <thead><tr className="text-teal-100">
+            <th scope="col" className="w-[37%] pb-3 font-medium">Features</th>
+            <th scope="col" className="pb-3">Free</th>
+            <th scope="col" className="pb-3">Report<br/><span className="font-normal">{PRICE_LABEL} once</span></th>
+            <th scope="col" className="pb-3">Plus<br/><span className="font-normal">$9.99 monthly</span></th>
+          </tr></thead>
+          <tbody>{[
+            ["Fit preview and three-place comparison","Yes","Yes","Yes"],
+            ["Full personal ranking and download","—","Yes","—"],
+            ["Shortlist saved across devices","—","—","Yes"],
+            ["Monthly ideas and cost changes","—","—","Yes"],
+          ].map(([feature,...cells])=><tr key={feature} className="border-t border-white/15">
+            <th scope="row" className="py-3 pr-2 font-normal text-white/80">{feature}</th>
+            {cells.map((value,i)=><td key={i} className={value==="Yes"?"text-teal-100":"text-white/60"}>{value==="Yes"?value:<><span aria-hidden>—</span><span className="sr-only">Not included</span></>}</td>)}
+          </tr>)}</tbody>
+        </table>
+        <p className="mt-3 text-xs leading-relaxed text-white/70">Prices in USD plus applicable tax. Plus renews monthly until you cancel in Account. Cost changes appear when we update our estimates. Cancelling keeps your purchased reports available.</p>
+      </section>}
       <div className="mt-10 grid gap-5 sm:grid-cols-2">
         <div className="glass rounded-3xl p-6">
           <p className="text-sm text-teal-100">Personal report · {PRICE_LABEL} once</p>
@@ -171,7 +212,11 @@ export function Planner({ places, cloud, active, selling }: { places: PlanPlace[
           <p className="text-sm text-teal-100">Find Your Place Plus · $9.99/month</p>
           <h2 className="mt-3 text-2xl">{active?"Your monthly picks":"Keep exploring"}</h2>
           <p className="my-4 text-white/80">Save your shortlist across devices, see monthly alternatives and track changes to our cost estimates. The personal report is separate.</p>
-          <Button asChild variant="gradient"><Link href="/dashboard">{active?"Open my account":"Review membership"}</Link></Button>
+          <Button asChild variant="gradient"><Link href="/dashboard" onClick={e=>{
+            if(active || !dirty.current)return;
+            try { sessionStorage.setItem("fyp_planner_draft",JSON.stringify(plan)); }
+            catch { if(!confirm("This browser cannot keep your unsaved list. Continue to membership?")) e.preventDefault(); }
+          }}>{active?"Open my account":"Review membership"}</Link></Button>
         </div> : <div ref={offer} className="glass rounded-3xl p-6">
           <p className="text-sm text-teal-100">Membership idea · $9.99/month</p>
           <h2 className="mt-3 text-2xl">Planning more than one move?</h2>

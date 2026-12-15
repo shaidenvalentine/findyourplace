@@ -140,5 +140,12 @@ await p.waitForURL('**/results/*',{timeout:16000});
     assert.equal(await file.failure(), null);
     await p.keyboard.press("Escape");
     await dialog.waitFor({state:"hidden"});
+    const importText = await p.getByText(/in this browser to compare costs/).innerText();
+    await click(/^Save and compare$/);
+    await p.waitForURL("**/planner?source=report");
+    await p.getByText(/Saved shortlist restored/).waitFor();
+    const selected = await p.locator('select[aria-label^="Place "] option:checked').allTextContents();
+    assert.equal(new Set(selected).size, 3);
+    assert.ok(importText.includes(selected.join(", ")));
   });
 } finally { await browser.close(); }

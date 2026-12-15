@@ -9,7 +9,7 @@ async function action(payload:object) {
     body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
 }
 
-export function AccountAction({kind,title,id,plan}:{kind:"logout"|"checkout"|"billing"|"save"|"clear";title:string;id?:string;plan?:Plan}) {
+export function AccountAction({kind,title,id,plan}:{kind:"logout"|"checkout"|"billing"|"save"|"clear"|"restore";title:string;id?:string;plan?:Plan}) {
   const [busy,setBusy]=useState(false);
   const [agree,setAgree]=useState(false);
   const [error,setError]=useState("");
@@ -21,9 +21,17 @@ export function AccountAction({kind,title,id,plan}:{kind:"logout"|"checkout"|"bi
     try{
       const r=await action({action:kind,id,plan,confirm:agree});
       if(r.status===401)return location.replace("/login");
-      if(r.status===409){setError("You may already have a checkout or membership. Check your inbox and account before trying again. An unfinished checkout expires after 17 minutes.");return;}
+      if(r.status===429){setError("Too many attempts. Please wait 15 minutes before retrying.");return;}
+      if(r.status===409){
+        if((await r.json()).existing)return location.replace("/dashboard");
+        setError("You may already have a checkout or membership. Check your inbox and account before trying again. An unfinished checkout expires after 17 minutes.");return;}
       if(!r.ok)throw new Error();
       const data=await r.json();
+      if(kind==="restore"){
+        if(data.found)return location.replace("/dashboard");
+        setError("We couldn’t find a current Plus membership for this email. If you paid, check the email on your receipt before trying again.");
+        return;
+      }
       if(kind==="logout")return location.replace("/");
       if(kind==="billing" || kind==="checkout"){
         if(!data.url)throw new Error();
@@ -50,8 +58,12 @@ export function CheckMembership(){
     let timer:ReturnType<typeof setTimeout>;
     async function check(){
       try{
-        const r=await action({action:"status"});
-        if(live && r.ok && (await r.json()).active){location.replace("/dashboard");return;}
+        const r=await action({action:count===2?"restore":"status"});
+        if(live && r.status===401){location.replace("/login?return=1");return;}
+        if(r.ok){
+          const data=await r.json();
+          if(live && (data.active || data.found)){location.replace("/dashboard");return;}
+        }
       }catch{}
       if(!live)return;
       if(++count>=6){setWaiting(false);return;}
@@ -60,7 +72,7 @@ export function CheckMembership(){
     void check();
     return ()=>{live=false;clearTimeout(timer);};
   },[]);
-  return <div role="status" className="glass rounded-2xl p-5">
+  return <div aria-live="polite" className="glass rounded-2xl p-5">
     {waiting?"Checking your membership…":"We haven’t received confirmation yet. Please don’t pay again. If you used a different checkout email, sign in with that address."}
     {!waiting && <p className="mt-3 space-x-4 underline"><a href="/dashboard?return=1">Check again</a><Link href="/support">Email support</Link></p>}
   </div>
