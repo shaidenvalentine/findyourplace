@@ -8,7 +8,7 @@ import {
 } from "./scoring";
 import { generateAnnualCircuit } from "./circuitGenerator";
 import { computeLifeChange } from "./lifeChange";
-import { computeConfidence } from "./confidence";
+import { buildScoredRun } from "./buildRun";
 import { LOCATIONS } from "@/data/locations";
 import type { OnboardingData } from "@/types/onboarding";
 
@@ -261,8 +261,8 @@ describe("computeLifeChange", () => {
   });
 });
 
-describe("computeConfidence", () => {
-  it("climbs as more dimensions are answered, within [40,98]", () => {
+describe("assessment coverage", () => {
+  it("counts only categories supported by the answers", () => {
     const few: OnboardingData = { currentCity: "London", beachMountain: "beach" };
     const many: OnboardingData = {
       ...few,
@@ -286,11 +286,12 @@ describe("computeConfidence", () => {
       lifestyleMode: "nomadic",
       mustHaves: ["beach"],
     };
-    const cFew = computeConfidence(few, scoreLocations(LOCATIONS, few));
-    const cMany = computeConfidence(many, scoreLocations(LOCATIONS, many));
-    expect(cFew).toBeGreaterThanOrEqual(40);
-    expect(cMany).toBeLessThanOrEqual(98);
-    expect(cMany).toBeGreaterThan(cFew + 10);
+    for (const inputs of [few, many]) {
+      const run = buildScoredRun({ inputs, runId: "fixture", source: "quiz", createdAt: 1 });
+      expect(run).not.toHaveProperty("confidence");
+      expect(run.assessedCategories).toBe(run.topTease.preview?.dimensions.length);
+      expect(run.assessedCategories).toBe(inputs === few ? 1 : 10);
+    }
   });
 });
 

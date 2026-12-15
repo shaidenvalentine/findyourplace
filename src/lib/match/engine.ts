@@ -1,5 +1,6 @@
 import type { Location } from "@/lib/scoring";
 import type { OnboardingData } from "@/types/onboarding";
+import { isExcluded } from "./excludedLocation";
 import { resolvePlace } from "./resolve";
 
 /**
@@ -12,7 +13,7 @@ import { resolvePlace } from "./resolve";
  *
  *  - Unexpressed axes contribute neutrally (50), so a place's strength on something the
  *    user never asked about can't inflate its rank. (Kills amenity-max + the tax leak.)
- *  - Supported constraints penalize fit; this ranking still includes all locations.
+ *  - Explicit geographic exclusions remove candidates. Other constraints reduce fit.
  *  - Revealed preference ("places you've loved") helps break equal displayed-fit ties.
  *    A lower-scoring loved place cannot displace a higher-scoring recommendation.
  *
@@ -173,7 +174,7 @@ function buildIdeal(p: OnboardingData): Ideal {
 
   // An explicit nightlife requirement concerns nightlife access, not an urbanity
   // proxy where good transit can compensate for an absent evening scene.
-  if (p.mustHaves?.includes("nightlife")) ideal.lifestyle = { want: 1.3, target: null, tol: 24 };
+  if (p.mustHaves?.includes("nightlife")) ideal.lifestyle.want = 1.3;
 
   return ideal;
 }
@@ -246,9 +247,7 @@ function placeAttrs(loc: Location, p: OnboardingData, locations: Location[]): Re
   const culture = f("culture_openness_score", 60);
 
   // lifestyle urban-energy level (matched against target).
-  const lifestyle = p.mustHaves?.includes("nightlife")
-    ? f("nightlife_score", 50)
-    : clamp(0.45 * f("walkability_score", 55) + 0.3 * f("nightlife_score", 50) + 0.25 * f("transit_score", 50));
+  const lifestyle = clamp(0.45 * f("walkability_score", 55) + 0.3 * f("nightlife_score", 50) + 0.25 * f("transit_score", 50));
 
   return { climate: warmth, nature, community, career, cost, safety, wellness, travel, culture, lifestyle };
 }
@@ -273,7 +272,20 @@ export function fitCategories(loc: Location, p: OnboardingData, locations: Locat
   const attrs = placeAttrs(loc, p, locations);
   const raw = CATEGORY_ORDER.map((cat) => {
     const id = ideal[cat];
-    const fit = categoryFit(cat, attrs[cat], id);
+    let fit = categoryFit(cat, attrs[cat], id);
+    // Tropical means year-round warmth. A hot summer must not cancel a cool
+    // winter just because their arithmetic mean happens to be 28 degrees.
+    if (cat === "climate" && p.preferredClimate === "tropical" &&
+        Number.isFinite(loc.avg_temp_winter) && Number.isFinite(loc.avg_temp_summer)) {
+      const seasonFit = (temperature: number) => categoryFit(cat, (temperature - 2) * 3, id);
+      fit = (seasonFit(loc.avg_temp_winter!) + seasonFit(loc.avg_temp_summer!)) / 2;
+    }
+    // Nightlife access and day-to-day pace are separate requests. Keep nightlife
+    // primary when required, without letting a high transit score replace it.
+    if (cat === "lifestyle" && p.mustHaves?.includes("nightlife")) {
+      const access = field(loc, "nightlife_score", 50, locations);
+      fit = id.target === null ? access : (1.3 * access + fit) / 2.3;
+    }
     // expressed importance drives weight; unexpressed categories get a small floor so the
     // overall number stays sensible but they can't decide the ranking.
     const weight = id.want > 0 ? id.want : 0.15;
@@ -381,7 +393,9 @@ export function rankLocationsV2(locations: Location[], p: OnboardingData): Ranke
   const loved = lovedVectors(p, locations);
   const hasLoved = loved.vecs.length > 0;
 
-  const scored = locations.map((loc) => {
+  // Keep the same imputation baseline for current city and eligible candidates.
+  const excluded = new Set(p.excludedPlaces);
+  const scored = locations.filter(loc => !isExcluded(loc, excluded)).map((loc) => {
     const cats = fitCategories(loc, p, locations);
     const constraint = constraintMultiplier(loc, p);
     const base = weightedFit(cats) * constraint;
@@ -404,13 +418,14 @@ export function rankLocationsV2(locations: Location[], p: OnboardingData): Ranke
     return { location: loc, totalScore: blended, displayScore: display, categoryScores: cats, rank: 0 };
   });
 
-  // Primary: displayed fit. Tie-break: fit/resonance, then a bigger, safer city so the
-  // degenerate all-neutral case of an empty profile) resolves to a sensible, notable place
-  // instead of whatever happens to sit first in the dataset.
+  // For exact ties, prefer better internet for remote work before population.
+  // Ignore tiny floating-point differences in otherwise identical weighted sums.
+  const detail = (score: number) => Math.round(score * 1e8);
   scored.sort(
     (a, b) =>
       b.displayScore - a.displayScore ||
-      b.totalScore - a.totalScore ||
+      detail(b.totalScore) - detail(a.totalScore) ||
+      (p.workStyle === "remote" ? num(b.location.internet_quality_score, 0) - num(a.location.internet_quality_score, 0) : 0) ||
       num(b.location.population, 0) - num(a.location.population, 0) ||
       num(b.location.safety_score, 0) - num(a.location.safety_score, 0),
   );

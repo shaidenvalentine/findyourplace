@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { AI_PROFILE_PROMPT } from "@/lib/aiPrompt";
 import { copyText } from "@/lib/utils";
+import { mergeExclusions } from "@/lib/match/excludedLocation";
 import { loadDraft } from "@/lib/draft";
 import { useScoreSubmit } from "@/lib/useScoreSubmit";
 import { MatchJourney } from "@/components/entry/MatchJourney";
@@ -55,7 +56,7 @@ export default function AiProfilePage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Couldn't read that profile");
-      setInputs({ ...draft, ...data.inputs });
+      setInputs({ ...draft, ...data.inputs, excludedPlaces: mergeExclusions(draft.excludedPlaces, data.inputs.excludedPlaces) });
       setUsedModel(Boolean(data.usedModel));
       setStage("confirm");
     } catch (e) {

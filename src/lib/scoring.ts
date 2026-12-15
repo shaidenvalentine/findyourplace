@@ -226,9 +226,11 @@ export function generateReasons(location: Location, categoryScores: CategoryScor
         break;
       case "lifestyle":
         if (cat.score > 70) {
-          if (location.walkability_score && location.walkability_score > 80) {
+          if (preferences.mustHaves?.includes("nightlife")) {
+            if ((location.nightlife_score ?? 0) > 70) reasons.push("A lively scene with plenty going on after dark");
+          } else if (location.walkability_score && location.walkability_score > 80) {
             reasons.push("Highly walkable — daily life on foot, not behind a wheel");
-          } else if ((preferences.noiseTolerance === "high" || preferences.mustHaves?.includes("nightlife")) && location.nightlife_score && location.nightlife_score > 80) {
+          } else if (preferences.noiseTolerance === "high" && location.nightlife_score && location.nightlife_score > 80) {
             reasons.push("A lively scene with plenty going on after dark");
           } else {
             reasons.push("The everyday pace and energy fit the life you described");

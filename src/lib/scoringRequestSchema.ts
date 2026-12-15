@@ -1,9 +1,11 @@
+import { placeNames } from "./match/exclusions";
 import { z } from "zod";
 import { profileExtractionSchema } from "./profileExtractionSchema";
 
 // Only supported structured preferences may enter saved runs. Raw biographies,
 // arbitrary client fields and entitlement flags are intentionally stripped.
 export const scoringInputsSchema = profileExtractionSchema.extend({
+  excludedPlaces: z.array(z.string().refine(name => placeNames.has(name))).max(10).optional(),
   currentCity: z.string().trim().max(200).optional(),
   peopleDensity: z.enum(["dense", "mid", "spacious"]).optional(),
   cultureTolerance: z.enum(["important", "somewhat", "neutral", "not-important"]).optional(),

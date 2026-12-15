@@ -25,8 +25,9 @@ export interface ScoredRun {
   categoryAverages: { label: string; score: number }[];
   /** Current city vs #1 match — the free "how your life could change" comparison. */
   lifeChange: LifeChange;
-  /** 0–100 match confidence; climbs as the user answers the deeper quiz. */
-  confidence: number;
+  /** Historical metadata only. This was never a probability of a good match. */
+  confidence?: number;
+  assessedCategories?: number;
   /** Tax-savings estimate vs the #1 match (rates + savings only — no place name). */
   taxComparison: TaxComparison | null;
   /** The locked #1 tease — shape of the answer, never the name (free surface). */
@@ -47,6 +48,7 @@ export interface ScoredRun {
   ranking: RankedPlace[];
   circuit: AnnualCircuit | null;
   topCount: number;
+  topTieCount?: number;
 }
 
 export interface RankedPlace {
@@ -91,8 +93,7 @@ export function toRankedPlace(r: MatchResult): RankedPlace {
     continent: r.location.continent,
     region: r.location.region,
     // The DISPLAYED score uses the same honest formula as the current-city fit, so the
-    // bucket breakdown and the headline number tell the same story. Rank order is still
-    // based on the alignment-bonused score internally.
+    // bucket breakdown and the headline number tell the same story.
     totalScore: r.displayScore,
     reasons: r.reasons,
     tradeoffs: r.tradeoffs,

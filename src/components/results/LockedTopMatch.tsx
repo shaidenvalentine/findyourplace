@@ -16,9 +16,10 @@ export function LockedTopMatch({
 }: {
   preview?: FreeRun["topTease"]["preview"];
   score: number;
+  /** Kept for old cached callers. Never present this as a probability. */
+  confidence?: number;
   continent: string;
   region: string | null;
-  confidence?: number;
   currentScore?: number;
   fitDelta?: number;
   annualTaxSavings?: number | null;

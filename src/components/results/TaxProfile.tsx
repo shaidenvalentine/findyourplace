@@ -13,7 +13,7 @@ import { Coins, Loader2, ArrowRight, Pencil, TriangleAlert, Sparkles } from "luc
 
 /**
  * The tax-savings hook. Collects income band + current tax residence (+ US-citizen and
- * investor flags), re-scores the run, and shows how much the user could keep — the
+ * investor flags) and compares estimates for the existing top match — the
  * place NAME stays locked (only rates + the savings number are free). A strong, specific
  * pay/share motivator for high earners.
  */
@@ -43,11 +43,10 @@ export function TaxProfile({ free, onRefined }: { free: FreeRun; onRefined: (u: 
             taxResidenceCountry: country.trim(),
             isUsCitizen: usCitizen,
             hasInvestmentIncome: investor,
-            taxSensitivity: free.inputs.taxSensitivity ?? "somewhat",
           },
         }),
       });
-      if (res.status === 422) {
+      if (res.status === 422 || res.status === 409) {
         const data: unknown = await res.json();
         const message = data && typeof data === "object" && "error" in data && typeof data.error === "string"
           ? data.error : "Check your preferences and try again.";

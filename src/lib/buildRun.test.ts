@@ -10,6 +10,7 @@ it("keeps quiz and AI results numerically identical for identical confirmed pref
   const quiz = buildScoredRun({ ...options, source: "quiz" });
   const ai = buildScoredRun({ ...options, source: "ai-profile" });
   expect(ai.ranking).toEqual(quiz.ranking);
+  expect(quiz.topTieCount).toBe(quiz.ranking.filter(item => item.totalScore === quiz.topTease.score).length);
   expect(ai.lifeChange).toEqual(quiz.lifeChange);
   expect(ai.topTease.score).toBe(ai.ranking[0].totalScore);
   expect(ai.lifeChange.bestScore).toBe(ai.ranking[0].totalScore);
@@ -20,7 +21,7 @@ it("keeps quiz and AI results numerically identical for identical confirmed pref
 it("identifies newly scored results while keeping paid data off the free surface", () => {
   const run = buildScoredRun({ runId: "synthetic-run", createdAt: 1, source: "quiz", inputs: { lifestyleMode: "nomadic", preferredClimate: "cold" } });
   const free = JSON.parse(JSON.stringify(toFreeRun(run)));
-  expect(free.scoringVersion).toBe("2026-12-14.1");
+  expect(free.scoringVersion).toBe("2026-12-15.1");
   expect(free).not.toHaveProperty("ranking");
   expect(free).not.toHaveProperty("circuit");
 });

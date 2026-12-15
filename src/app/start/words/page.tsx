@@ -6,6 +6,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { mergeExclusions } from "@/lib/match/excludedLocation";
 import { loadDraft } from "@/lib/draft";
 import { useScoreSubmit } from "@/lib/useScoreSubmit";
 import { MatchJourney } from "@/components/entry/MatchJourney";
@@ -46,7 +47,7 @@ export default function WordsPage() {
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Couldn't read that yet");
-      setInputs({ ...draft, ...d.inputs });
+      setInputs({ ...draft, ...d.inputs, excludedPlaces: mergeExclusions(draft.excludedPlaces, d.inputs.excludedPlaces) });
       setStage("confirm");
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Something went wrong");

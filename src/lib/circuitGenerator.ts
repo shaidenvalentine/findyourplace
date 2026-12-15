@@ -144,7 +144,8 @@ export function generateAnnualCircuit(locations: Location[], preferences: Onboar
   }
   // Preserve shared ranking tie-breaks instead of depending on dataset order.
   const candidates = rankLocationsV2(locations, preferences).map(match => match.location);
-  targetStops = Math.min(targetStops, locations.length);
+  if (!candidates.length) return null;
+  targetStops = Math.min(targetStops, candidates.length);
 
   // Divide year into segments
   const monthsPerStop = Math.floor(12 / targetStops);

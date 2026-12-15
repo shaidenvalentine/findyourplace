@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcludedPlaces } from "./ExcludedPlaces";
 import { useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import type { OnboardingData } from "@/types/onboarding";
@@ -18,6 +19,7 @@ import type { OnboardingData } from "@/types/onboarding";
 type Opt = { v: string; l: string };
 
 type Field =
+  | { kind: "exclude"; key: "excludedPlaces" }
   | { kind: "text"; key: keyof OnboardingData; label: string; placeholder: string }
   | { kind: "places"; key: keyof OnboardingData; label: string; placeholder: string }
   | { kind: "single"; key: keyof OnboardingData; label: string; options: Opt[] }
@@ -25,6 +27,7 @@ type Field =
 
 export const PROFILE_REVIEW_FIELDS: Field[] = [
   { kind: "text", key: "currentCity", label: "Lives in", placeholder: "Your city" },
+  { kind: "exclude", key: "excludedPlaces" },
   { kind: "places", key: "lovedPlaces", label: "Places you love", placeholder: "Places, separated by commas" },
   { kind: "single", key: "outdoorUrban", label: "Environment", options: [
     { v: "urban", l: "Urban" }, { v: "outdoor", l: "Outdoors" }, { v: "balanced", l: "Balanced" },
@@ -185,6 +188,9 @@ export function EditableReadback({
   return (
     <div className="flex flex-col gap-2">
       {PROFILE_REVIEW_FIELDS.map((f) => {
+        if (f.kind === "exclude") {
+          return <ExcludedPlaces key={f.key} value={value.excludedPlaces} onChange={v => setField(f.key, v)} />;
+        }
         if (f.kind === "text" || f.kind === "places") {
           const raw = value[f.key];
           const val = f.kind === "places" && Array.isArray(raw) ? raw.join(", ") : typeof raw === "string" ? raw : "";
@@ -196,7 +202,8 @@ export function EditableReadback({
                   {...(f.kind === "places" ? { defaultValue: val } : { value: val })}
                   onChange={(e) => { if (f.kind === "text") setField(f.key, e.target.value); }}
                   onBlur={(e) => { if (f.kind === "places") setField(f.key,
-                    e.target.value.split(",").map(s => s.trim()).filter(Boolean).slice(0, 10)); }}
+                    e.target.value.split(",").map(s => s.trim().slice(0, 100)).filter(Boolean).slice(0, 10)); }}
+                  maxLength={f.kind === "text" ? 200 : 1010}
                   placeholder={f.placeholder}
                   className="min-w-0 flex-1 bg-transparent text-right text-base font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground/60 focus:outline-none sm:text-sm"
                 />

@@ -1,3 +1,4 @@
+import { explicitExclusions } from "./match/exclusions";
 import type { ExtractedProfile } from "./profileExtractionSchema";
 import type { OnboardingData } from "@/types/onboarding";
 
@@ -28,6 +29,9 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
     return affirmative.some(c => pattern.test(c));
   });
   const inputs: ExtractedProfile & { currentCity: string } = { currentCity };
+
+  const excluded = explicitExclusions(text);
+  if (excluded.length) inputs.excludedPlaces = excluded;
 
   // 9 — movement / lifestyle mode
   if (has("nomad", "travel constantly", "always moving", "digital nomad", "roam")) inputs.lifestyleMode = "nomadic";
@@ -194,6 +198,7 @@ export function buildReadback(inputs: OnboardingData): { key: string; label: str
     rows.push({ key: String(key), label, value: map?.[val] ?? prettify(val) });
   };
   push("currentCity", "Lives in");
+  push("excludedPlaces", "Excluded places");
   push("lifestyleMode", "Lifestyle");
   push("preferredClimate", "Climate");
   push("beachMountain", "Drawn to");

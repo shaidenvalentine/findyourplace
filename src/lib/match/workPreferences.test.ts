@@ -38,3 +38,13 @@ it("explicit founder community activates startup fit without an industry answer"
   expect(results[0].location.id).toBe("large");
   expect(results[0].displayScore).toBeGreaterThan(results[1].displayScore);
 });
+
+it("uses connectivity before population when remote matches have equal fit", () => {
+  const places = [
+    { ...LOCATIONS[0], id: "large", name: "Large", internet_quality_score: 55, beach_access_score: 90, population: 200000 },
+    { ...LOCATIONS[0], id: "small", name: "Small", internet_quality_score: 65, beach_access_score: 80, population: 2000 },
+  ];
+  const rows = rankLocationsV2(places, { workStyle: "remote", beachMountain: "beach" });
+  expect(rows[0].displayScore).toBe(rows[1].displayScore);
+  expect(rows[0].location.id).toBe("small");
+});

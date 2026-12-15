@@ -3,7 +3,6 @@ import { generateAnnualCircuit } from "@/lib/circuitGenerator";
 import { LOCATIONS } from "@/data/locations";
 import { buildPersonalityRead } from "@/lib/personality";
 import { computeLifeChange } from "@/lib/lifeChange";
-import { computeConfidence } from "@/lib/confidence";
 import { computeTaxComparison } from "@/lib/tax";
 import { toRankedPlace, type ScoredRun, type RunSource } from "@/lib/run";
 import { assessedFitLabels, displayFit } from "@/lib/match/engine";
@@ -11,7 +10,7 @@ import type { OnboardingData } from "@/types/onboarding";
 
 // Bump when ranking, circuit scoring, or dataset changes affect results.
 // This identifies a computation, not a certification of matching accuracy.
-export const SCORING_VERSION = "2026-12-14.1";
+export const SCORING_VERSION = "2026-12-15.1";
 
 /**
  * Single source of truth for turning inputs into a fully ScoredRun. Used by /api/score
@@ -35,8 +34,7 @@ export function buildScoredRun(opts: {
   const { monthly_budget_usd: monthly, avg_temp_winter: winter, avg_temp_summer: summer } = top.location;
   const currentCityFit = scoreCurrentCity(currentCity || "unknown", LOCATIONS, inputs);
 
-  // One place, one number. When the #1 match IS the user's current city (the loved-place
-  // boost makes this common for people who love where they live), every surface must show
+  // When the top match is the current city, every surface must show
   // the same honest fit — otherwise the free page compares the city to itself with two
   // different scores ("your fit jumps +9" while every category reads X → X).
   const alreadyHome = Boolean(currentCityFit.resolvedId && top.location.id === currentCityFit.resolvedId);
@@ -65,14 +63,14 @@ export function buildScoredRun(opts: {
     categoryAverages,
     // Comparison + tease use the HONEST displayScore (same formula as currentCityFit),
     // so the headline number is consistent with the bucket breakdown the user sees.
-    // The internal ranking (top.totalScore) still uses the alignment bonus to pick #1.
+    // Familiarity only breaks ties on displayed fit.
     lifeChange: computeLifeChange(currentCityFit, top.categoryScores, top.displayScore, {
       alreadyHome,
       // In home mode, the story is "nowhere else beat where you are" — the closest
       // challenger is the best-scoring OTHER place.
       runnerUpScore: alreadyHome ? (matches[1]?.displayScore ?? null) : null,
     }),
-    confidence: computeConfidence(inputs, matches),
+    assessedCategories: dimensions.length,
     taxComparison: computeTaxComparison(inputs, top.location),
     topTease: {
       score: top.displayScore, continent: top.location.continent, region: top.location.region,
@@ -88,5 +86,6 @@ export function buildScoredRun(opts: {
     ranking: matches.map(toRankedPlace),
     circuit,
     topCount: matches.length,
+    topTieCount: matches.filter(m => m.displayScore === top.displayScore).length,
   };
 }

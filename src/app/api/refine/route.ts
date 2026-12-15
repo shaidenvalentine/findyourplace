@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildScoredRun } from "@/lib/buildRun";
 import { toFreeRun } from "@/lib/run";
-import { getRun, putRun } from "@/lib/server/runStore";
+import { getLocationById } from "@/data/locations";
+import { computeTaxComparison } from "@/lib/tax";
+import { getRun, putRun, isUnlocked } from "@/lib/server/runStore";
 import type { OnboardingData } from "@/types/onboarding";
 import { hasScoringPreferences } from "@/lib/match/engine";
 import { refineRequestSchema } from "@/lib/scoringRequestSchema";
@@ -9,8 +11,7 @@ import { refineRequestSchema } from "@/lib/scoringRequestSchema";
 /**
  * Re-scores an existing run with additional deep-quiz answers. Merges the new inputs,
  * rebuilds the full run server-side (same engine as /api/score), and persists it under
- * the SAME runId — so confidence climbs and the match sharpens without ever changing the
- * gate. Unlock state lives in a separate ledger and is preserved across refinement.
+ * the SAME runId — only before unlock. Tax estimates always reference the saved destination.
  */
 export async function POST(req: NextRequest) {
   let raw: unknown;
@@ -27,6 +28,23 @@ export async function POST(req: NextRequest) {
   const existing = await getRun(runId);
   if (!existing && !body.inputs) {
     return NextResponse.json({ error: "Run not found" }, { status: 404 });
+  }
+
+  // An estimate must reference the exact saved winner, even after an engine update.
+  // Ignore the implicit taxSensitivity sent by older tax forms.
+  const { annualIncomeBand, taxResidenceCountry, isUsCitizen, hasInvestmentIncome } = body.additionalInputs;
+  if (existing && annualIncomeBand && taxResidenceCountry) {
+    const destination = getLocationById(existing.ranking[0]?.id);
+    if (!destination || destination.country !== existing.ranking[0].country) {
+      return NextResponse.json({ error: "We can’t compare taxes for this saved place." }, { status: 409 });
+    }
+    const inputs = { ...existing.inputs, annualIncomeBand, taxResidenceCountry, isUsCitizen, hasInvestmentIncome };
+    const snapshot = { ...existing, inputs, taxComparison: computeTaxComparison(inputs, destination) };
+    await putRun(snapshot);
+    return NextResponse.json({ free: toFreeRun(snapshot) });
+  }
+  if (existing && await isUnlocked(runId)) {
+    return NextResponse.json({ error: "Your report is unlocked. Refresh to view your saved ranking." }, { status: 409 });
   }
 
   // Validate the merged preferences before building or overwriting any result.

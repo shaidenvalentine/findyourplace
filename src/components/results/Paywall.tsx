@@ -10,18 +10,20 @@ import { LOCATION_COUNT } from "@/data/locations";
 import { track } from "@/lib/analytics";
 import { Check, Loader2, Lock, ShieldCheck } from "lucide-react";
 
-const INCLUDES = [
+const includesFor = (count: number) => [
   "The name of your #1 place, revealed",
   "Your move plan — the steps to actually get there",
-  `The full ranking of all ${LOCATION_COUNT} places`,
+  `The full ranking of ${count} places`,
   "Reasons and trade-offs for your top matches",
   "A downloadable copy of your ranking",
 ];
 
 export function Paywall({
+  count = LOCATION_COUNT,
   runId,
   onUnlocked,
 }: {
+  count?: number;
   runId: string;
   onUnlocked: () => void;
 }) {
@@ -106,7 +108,7 @@ export function Paywall({
       </div>
 
       <ul className="mb-5 flex flex-col gap-2">
-        {INCLUDES.map((item) => (
+        {includesFor(count).map((item) => (
           <li key={item} className="flex items-start gap-2 text-sm">
             <Check className="mt-0.5 size-4 shrink-0 text-success" />
             <span>{item}</span>

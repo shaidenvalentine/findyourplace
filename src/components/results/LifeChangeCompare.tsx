@@ -43,7 +43,7 @@ export function LifeChangeCompare({ city, lifeChange }: { city: string; lifeChan
           <p className="text-center text-sm text-muted-foreground">
             {heldTheTop ? (
               <>
-                We scored all 250 places against you, and the top of the list looks{" "}
+                We compared your options, and the top of the list looks{" "}
                 <span className="font-semibold text-foreground">very familiar</span>
                 {typeof runnerUp === "number" ? (
                   <> — the closest challenger anywhere reached {runnerUp}.</>

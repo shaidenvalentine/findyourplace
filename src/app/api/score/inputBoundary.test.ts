@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-const m = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), unlocked: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/server/runStore", () => ({ getRun: m.get, putRun: m.put }));
+vi.mock("@/lib/server/runStore", () => ({ getRun: m.get, putRun: m.put, isUnlocked: m.unlocked }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseAdmin: () => null }));
 vi.mock("@/lib/creators/attribution", () => ({ getAttributedCreator: async () => null }));
 vi.mock("@/lib/creators/store", () => ({ getCreatorStore: vi.fn() }));
@@ -14,6 +14,7 @@ const runId = "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd";
 const request = (value: unknown) => new NextRequest("http://localhost/api/test", { method: "POST", body: JSON.stringify(value) });
 beforeEach(() => {
   vi.clearAllMocks();
+  m.unlocked.mockResolvedValue(false);
   m.get.mockResolvedValue(buildScoredRun({ runId, createdAt: 1, inputs: { currentCity: "Bali", workStyle: "remote" }, source: "quiz" }));
 });
 
@@ -78,5 +79,29 @@ it("does not overwrite an existing ranking when refinement removes its last scor
   m.get.mockResolvedValue(buildScoredRun({ runId, createdAt: 1, inputs: { healthcarePriority: "essential" }, source: "quiz" }));
   const response = await refine(request({ runId, additionalInputs: { healthcarePriority: "low" } }));
   expect(response.status).toBe(422);
+  expect(m.put).not.toHaveBeenCalled();
+});
+
+it("preserves the exact purchased snapshot when an older tax form requests a comparison", async () => {
+  const old = buildScoredRun({runId, createdAt: 1, source:"quiz", inputs:{workStyle:"remote"}});
+  old.scoringVersion = "prior";
+  old.ranking[0].totalScore = 71;
+  m.get.mockResolvedValue(old);
+  m.unlocked.mockResolvedValue(true);
+  const response = await refine(request({runId,additionalInputs:{
+    annualIncomeBand:"50-100k", taxResidenceCountry:"Canada", taxSensitivity:"somewhat",
+  }}));
+  expect(response.status).toEqual(200);
+  const {free} = await response.json();
+  expect(free.taxComparison.currentCountry).toBe("Canada");
+  expect(free.inputs.taxSensitivity).toBeUndefined();
+  expect(free.scoringVersion).toBe("prior");
+  expect(free.ranking).toBeUndefined();
+  expect(m.put.mock.calls[0][0].ranking).toEqual(old.ranking);
+});
+
+it("blocks a stale pre-checkout tab from replacing a purchased ranking",async()=>{
+  m.unlocked.mockResolvedValue(true);
+  expect((await refine(request({runId,additionalInputs:{preferredClimate:"cold"}}))).status).toBe(409);
   expect(m.put).not.toHaveBeenCalled();
 });

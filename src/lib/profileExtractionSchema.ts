@@ -20,6 +20,7 @@ export const profileExtractionSchema = z.object({
   airportImportance: z.enum(["essential", "important", "low"]).optional(),
   mustHaves: z.array(z.enum(["affordable", "safety", "nature", "nightlife", "beach"])).max(5).optional(),
   dealBreakers: z.array(z.enum(["high-crime", "expensive"])).max(2).optional(),
+  excludedPlaces: z.array(z.string().trim().min(1).max(100)).max(10).optional(),
   lovedPlaces: z.array(z.string().trim().min(1).max(100)).max(10).optional(),
 });
 

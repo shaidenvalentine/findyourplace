@@ -148,4 +148,48 @@ await p.waitForURL('**/results/*',{timeout:16000});
     assert.equal(new Set(selected).size, 3);
     assert.ok(importText.includes(selected.join(", ")));
   });
+  await check("exclude locations, preserve purchased scores, save planner changes", async ({p,go,click}) => {
+    await p.emulateMedia({reducedMotion:"reduce"});
+    await go("/start");
+    await p.getByLabel("Current city").fill("London");
+    await click(/Continue/);
+    await p.locator("summary").click();
+    await p.getByLabel("Exclude a city or country").selectOption("Thailand");
+    await click(/Continue/);
+    await click(/Describe yourself/);
+    await p.locator("textarea").fill("I work remotely. I love tropical beaches. I am on a tight budget. I want to avoid Vietnam.");
+    await click(/Read my answer/);
+    await click(/Remove exclusion for Thailand/);
+    await p.getByRole("button",{name:/Remove exclusion for Vietnam/}).waitFor();
+    await click(/find my place/i);
+    await p.waitForURL("**/results/*");
+    const runId = p.url().split("/").pop();
+    const read = async () => (await p.request.get(base + "/api/result/" + runId)).json();
+    const preview = await read();
+    assert.deepEqual(preview.free.inputs.excludedPlaces, ["Vietnam"]);
+    assert(!preview.locked);
+    await p.getByText("The full ranking of " + preview.free.topCount + " places").waitFor();
+    await p.getByLabel(/email address/i).fill("local@example.com");
+    await click(/unlock my full results/i);
+    await p.getByText("Show top 50").waitFor();
+    const paid = await read();
+    assert.equal(paid.locked.ranking.length, preview.free.topCount);
+    assert(!paid.locked.ranking.some(place => place.country === "Vietnam"));
+    const estimate = await p.request.post(base + "/api/refine", {data:{
+      runId, additionalInputs:{annualIncomeBand:"50-100k",taxResidenceCountry:"Canada"},
+    }});
+    assert.equal(estimate.status(), 200);
+    assert.deepEqual((await read()).locked, paid.locked);
+    await go("/planner");
+    await p.getByLabel("What matters most?").selectOption("mountain_access_score");
+    await click(/Jun.*Aug/);
+    await p.getByRole("slider").press("Home");
+    await p.getByLabel("Place 1",{exact:true}).selectOption({label:"Oslo"});
+    await click(/Save on this device/);
+    await p.getByText(/Saved in this browser/).waitFor();
+    await p.reload();
+    await p.getByText(/Saved shortlist restored/).waitFor();
+    assert.equal(await p.getByRole("slider").inputValue(),"500");
+    assert.equal(await p.locator('select[aria-label="Place 1"] option:checked').textContent(),"Oslo");
+  });
 } finally { await browser.close(); }

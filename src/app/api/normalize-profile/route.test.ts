@@ -86,3 +86,11 @@ it("preserves the tropical beach signal in the written funnel", async () => {
   const body = await (await POST(request({ profileText: text, currentCity: "Lisbon" }))).json();
   expect(body.inputs).toMatchObject({ preferredClimate: "tropical", beachMountain: "beach", budgetRange: "budget" });
 });
+
+it("keeps an explicit geographic veto even if model extraction invents a different one", async()=>{
+  fetchMock.mockResolvedValue(Response.json({content:[{text:JSON.stringify({workStyle:"remote",excludedPlaces:["France"]})}]}));
+  const res=await POST(request({profileText:"I work remotely. I love the beach. I want to avoid Vietnam.",currentCity:"London"}));
+  const data=await res.json();
+  expect(data.usedModel).toBe(true);
+  expect(data.inputs.excludedPlaces).toEqual(["Vietnam"]);
+});

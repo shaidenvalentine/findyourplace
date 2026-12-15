@@ -32,3 +32,11 @@ describe("climate constraint evidence", () => {
     expect(fitConstraints(location, { workStyle: "remote" })).toEqual([]);
   });
 });
+
+it("prefers consistent tropical warmth to large temperature swings at the same average",()=>{
+  const score = (winter:number,summer:number)=>fitCategories(
+    {...LOCATIONS[0],avg_temp_winter:winter,avg_temp_summer:summer},
+    {preferredClimate:"tropical"}, LOCATIONS
+  ).find(c=>c.category==="climate")!.score;
+  expect(score(26,30)).toBeGreaterThan(score(18,38));
+});

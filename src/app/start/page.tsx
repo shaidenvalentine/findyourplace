@@ -3,17 +3,19 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ExcludedPlaces } from "@/components/entry/ExcludedPlaces";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { saveDraft, loadDraft } from "@/lib/draft";
+import { clearQuizProgress, saveDraft } from "@/lib/draft";
 import { track } from "@/lib/analytics";
 import { ArrowRight, Sparkles, Compass, MapPin, PenLine, Loader2 } from "lucide-react";
 
 export default function StartPage() {
   const router = useRouter();
   const [city, setCity] = useState("");
+  const [excluded, setExcluded] = useState<string[]>([]);
   const [loved, setLoved] = useState("");
   const [step, setStep] = useState<"city" | "loved" | "path">("city");
   const [navigating, startNavigation] = useTransition();
@@ -33,25 +35,25 @@ export default function StartPage() {
     track("quiz_start");
   }, []);
 
-  function commitCity() {
-    saveDraft({ currentCity: city.trim() });
+  function commitCity(skip = false) {
+    // An intentional new start should not jump to the previous run’s last question.
+    clearQuizProgress();
+    if (skip) setCity("");
+    saveDraft({ currentCity: skip ? "" : city.trim(), lovedPlaces: [], excludedPlaces: [] });
     setStep("loved");
   }
 
   function commitLoved() {
     const places = loved
       .split(/[,\n]/)
-      .map((s) => s.trim())
+      .map((s) => s.trim().slice(0, 100))
       .filter(Boolean)
       .slice(0, 5);
-    saveDraft({ lovedPlaces: places });
+    saveDraft({ lovedPlaces: places, excludedPlaces: excluded });
     setStep("path");
   }
 
   function choose(path: "ai" | "words" | "quiz") {
-    // ensure city persisted even if user edited then jumped
-    if (city.trim()) saveDraft({ currentCity: city.trim() });
-    else if (!loadDraft().currentCity) saveDraft({ currentCity: "" });
     const route = path === "ai" ? "/start/ai" : path === "words" ? "/start/words" : "/quiz";
     startNavigation(() => router.push(route));
   }
@@ -85,7 +87,7 @@ export default function StartPage() {
             >
               <Input
                 autoFocus
-                value={city}
+                value={city} maxLength={200}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="e.g. Austin, Lisbon, Bali…"
                 aria-label="Current city"
@@ -95,7 +97,7 @@ export default function StartPage() {
               </Button>
               <button
                 type="button"
-                onClick={commitCity}
+                onClick={() => commitCity(true)}
                 className="inline-flex min-h-11 items-center justify-center text-center text-sm text-muted-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
               >
                 I&apos;d rather not say
@@ -112,7 +114,7 @@ export default function StartPage() {
             </h1>
             <p className="mt-2 text-muted-foreground">
               Anywhere you&apos;ve loved — lived, traveled, or just couldn&apos;t stop thinking about.
-              This is the strongest signal for finding your place. (Optional.)
+              We use these places to break ties between equally strong matches. (Optional.)
             </p>
             <form
               className="mt-6 flex flex-col gap-3"
@@ -128,12 +130,13 @@ export default function StartPage() {
                 placeholder="e.g. Bali, Lisbon, Mexico City…"
                 aria-label="Places you've loved"
               />
+              <ExcludedPlaces value={excluded} onChange={setExcluded} />
               <Button type="submit" size="lg" variant="gradient">
                 Continue <ArrowRight className="size-4" />
               </Button>
               <button
                 type="button"
-                onClick={() => setStep("path")}
+                onClick={() => { saveDraft({ lovedPlaces: [], excludedPlaces: excluded }); setStep("path"); }}
                 className="inline-flex min-h-11 items-center justify-center text-center text-sm text-muted-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
               >
                 Skip — I&apos;m not sure
@@ -170,8 +173,8 @@ export default function StartPage() {
                 </div>
                 <h2 className="text-lg font-semibold">Let your own AI describe you</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Copy a prompt into your ChatGPT or Claude, paste back what it writes. The most
-                  accurate read — it already knows you.
+                  Paste a prompt into ChatGPT or Claude, then bring the profile back here.
+                  Review the details before we match you.
                 </p>
                 <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary">
                   Use my AI <ArrowRight className="size-4" />

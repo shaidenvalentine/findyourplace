@@ -215,7 +215,13 @@ export function ResultsView({ runId, checkoutReturn }: { runId: string; checkout
         Your results are in.
       </h1>
       <p className="text-sm text-muted-foreground">
-        Here&apos;s what the engine read — and the place that fits you best.
+        Scores measure how closely each place fits your answers.
+        {(free.topTieCount ?? 0) > 1 && <span className="mt-1 block">
+          {free.topTieCount} places share your highest score. Compare their trade-offs before choosing a favorite.
+        </span>}
+        {Boolean(free.inputs.excludedPlaces?.length) && <span className="mt-1 block">
+          Left out of your ranking — {free.inputs.excludedPlaces?.join(", ")}.
+        </span>}
       </p>
 
       <div className="mt-5 flex flex-col gap-5">
@@ -232,7 +238,6 @@ export function ResultsView({ runId, checkoutReturn }: { runId: string; checkout
               score={free.topTease.score}
               continent={free.topTease.continent}
               region={free.topTease.region}
-              confidence={free.confidence}
               currentScore={hasCurrentCity ? free.lifeChange.currentScore : undefined}
               fitDelta={hasCurrentCity ? free.lifeChange.overallDelta : undefined}
               annualTaxSavings={free.taxComparison?.annualSavings ?? null}
@@ -253,7 +258,7 @@ export function ResultsView({ runId, checkoutReturn }: { runId: string; checkout
             <DeepenMatch free={free} onRefined={setFree} />
 
             <div id="unlock-offer" className="scroll-mt-6" tabIndex={-1}>
-              <Paywall runId={runId} onUnlocked={refresh} />
+              <Paywall count={free.topCount} runId={runId} onUnlocked={refresh} />
             </div>
           </>
         )}

@@ -77,6 +77,7 @@ export interface OnboardingData {
   // Priorities
   mustHaves?: string[];
   dealBreakers?: string[];
+  excludedPlaces?: string[]; // Canonical city or country names confirmed before scoring.
   topPriorities?: string[];
 
   // Revealed preference — places the user has loved / felt most at home. The strongest

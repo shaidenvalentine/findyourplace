@@ -101,7 +101,7 @@ export default function LandingPage() {
         <div className="mt-14 grid gap-4 sm:grid-cols-3">
           <Step n={1} title="Tell us who you are." body="A few quick answers — or paste a profile your own AI wrote about you." />
           <Step n={2} title="See your fit." body="See your top score for free. If your city is on our list, compare its score too." />
-          <Step n={3} title="Unlock your place." body="See the full ranking of 250 places, with reasons and trade-offs to guide your research." />
+          <Step n={3} title="Unlock your place." body="See your full ranking, with reasons and trade-offs to guide your research." />
         </div>
       </section>
 

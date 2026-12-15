@@ -1,3 +1,4 @@
+import { explicitExclusions } from "@/lib/match/exclusions";
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeProfileHeuristic, buildReadback, type NormalizedProfile } from "@/lib/profileNormalizer";
 import type { OnboardingData } from "@/types/onboarding";
@@ -47,7 +48,11 @@ async function normalizeWithLLM(text: string, currentCity: string): Promise<Norm
     const raw = data?.content?.[0]?.text ?? "";
     const jsonStr = raw.replace(/```json\n?|\n?```/g, "").trim();
     const parsed = profileExtractionSchema.parse(JSON.parse(jsonStr));
+    // Geographic vetoes must be grounded in the original text or added in review.
     const inputs: OnboardingData = { ...parsed, currentCity };
+    delete inputs.excludedPlaces;
+    const excluded = explicitExclusions(text);
+    if (excluded.length) inputs.excludedPlaces = excluded;
     return { inputs, readback: buildReadback(inputs) };
   } catch {
     return null; // any failure (incl. timeout abort) → caller falls back to heuristic
