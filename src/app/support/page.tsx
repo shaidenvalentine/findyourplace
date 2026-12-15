@@ -7,17 +7,19 @@ import { Button } from "@/components/ui/button";
 
 export default function Support() {
   const [state,setState]=useState("");
+  const [reference,setReference]=useState("");
   return <main className="world-view world-lake min-h-dvh px-5 py-12">
     <div className="mx-auto max-w-md"><Link href="/"><Logo/></Link>
     <div className="mt-8 rounded-3xl glass p-6">
       <h1 className="text-3xl">Email support</h1>
-      {state==="sent" ? <p role="status" className="mt-5">Your message was submitted. Look for a reply at the address you entered.</p> :
+      {state==="sent" ? <p role="status" className="mt-5">Your message was submitted. {reference && <>Your reference is <strong>#{reference}</strong>. </>}Look for a reply at the address you entered.</p> :
       <form className="mt-4 grid gap-4" onSubmit={async e=>{
         e.preventDefault();
         if(state==="sending")return;
         setState("sending");
         try {
           const res=await fetch("/api/support",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),signal:AbortSignal.timeout(14000)});
+          if(res.ok)setReference((await res.json()).reference);
           setState(res.ok?"sent":res.status===429?"limited":"error");
         } catch {setState("error");}
       }}>
