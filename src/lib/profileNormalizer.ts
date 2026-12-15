@@ -33,12 +33,33 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   if (has("nomad", "travel constantly", "always moving", "digital nomad", "roam")) inputs.lifestyleMode = "nomadic";
   else if (has("rooted", "settle", "one place", "home base", "put down roots")) inputs.lifestyleMode = "rooted";
 
-  // 2 — climate
-  if (has("tropical", "warm weather", "hot climate", "humid", "beach weather")) inputs.preferredClimate = "tropical";
-  // Sunshine does not imply temperature or a Mediterranean climate.
-  else if (has("mediterranean", "mild")) inputs.preferredClimate = "mediterranean";
-  else if (has("cold", "snow", "winter", "crisp")) inputs.preferredClimate = "cold";
-  else if (has("four seasons", "temperate", "moderate climate")) inputs.preferredClimate = "temperate";
+  // Climate drives seasonal penalties. Require weather context for words that
+  // also describe food, work or travel. A winter mention alone gives no target.
+  const climates = new Set<NonNullable<ExtractedProfile["preferredClimate"]>>();
+  const climateWords = [
+    ["tropical", "tropical|hot|warm|humid"],
+    ["mediterranean", "mediterranean|mild"],
+    ["temperate", "temperate|moderate"],
+    ["cold", "cold|snowy|crisp"],
+  ] as const;
+  const climateClauses = affirmative.map(c => c.trim().replace(/\s+/g, " "));
+  const alternatives = climateWords.map(([, words]) => words).join("|");
+  for (const [climate, words] of climateWords) {
+    const weather = new RegExp(
+      `\\b(?:${words})(?: (?:or|and) (?:${alternatives}))? (?:climates?|weather|temperatures?)\\b`,
+    );
+    const label = new RegExp(`^(?:(?:my )?(?:preferred )?climate(?: is |: ?))?(?:${words})$`);
+    if (climateClauses.some(c => weather.test(c) || label.test(c))) climates.add(climate);
+  }
+  for (const c of climateClauses) {
+    if (/\b(?:tropical (?:places|regions|beach(?:es)?|islands?)|somewhere tropical|the tropics)\b/.test(c)) climates.add("tropical");
+    if (/\b(?:temperate (?:places|regions)|somewhere temperate)\b/.test(c)) climates.add("temperate");
+    if (/\b(?:four|4) (?:distinct )?seasons\b(?! (?:hotel|resort|brand|property)\b)/.test(c)) climates.add("temperate");
+    if (/\bbeach weather\b/.test(c)) climates.add("tropical");
+    if (/^(?:(?:i|we) (?:like|love|prefer|want|enjoy|need) (?:the )?)?(?:snow|winter|cold|cold winters|snowy winters)$/.test(c)) climates.add("cold");
+  }
+  // There is no multi-choice climate field. Let the customer resolve conflicts.
+  if (climates.size === 1) inputs.preferredClimate = [...climates][0];
 
   // Direct comparisons name the rejected alternative too. Only interpret a
   // complete contrast, so "I travel from the coast to the mountains" stays neutral.

@@ -65,3 +65,24 @@ it("uses the local fallback without sending profile text when no model is config
   expect(body.inputs.healthcarePriority).toBe("nice");
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it("keeps unrelated food and profession cues from changing any fallback ranking", async () => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "");
+  const base = "I work remotely and want four distinct seasons. I need a quiet city.";
+  const normalize = async (text: string) => (await POST(request({ profileText: text, currentCity: "Lisbon" }))).json();
+  const clean = await normalize(base);
+  const mixed = await normalize(base + " I work in tropical medicine. I like cold brew and Mediterranean food.");
+  expect(mixed.inputs.preferredClimate).toBe("temperate");
+  expect(mixed.readback).toEqual(clean.readback);
+  const scores = (inputs: Parameters<typeof rankLocationsV2>[1]) =>
+    rankLocationsV2(LOCATIONS, inputs).map(({ location, displayScore }) => [location.id, displayScore]);
+  expect(scores(mixed.inputs)).toEqual(scores(clean.inputs));
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("preserves the tropical beach signal in the written funnel", async () => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "");
+  const text = "I work remotely and I like a quiet tropical beach with a tight budget.";
+  const body = await (await POST(request({ profileText: text, currentCity: "Lisbon" }))).json();
+  expect(body.inputs).toMatchObject({ preferredClimate: "tropical", beachMountain: "beach", budgetRange: "budget" });
+});

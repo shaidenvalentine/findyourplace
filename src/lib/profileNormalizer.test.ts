@@ -250,3 +250,50 @@ describe("terrain comparisons in free text", () => {
     expect(normalizeProfileHeuristic(text, "").inputs.beachMountain).toBeUndefined();
   });
 });
+
+describe("climate in fallback profiles", () => {
+  it.each([
+    "I like cold brew and Mediterranean food.",
+    "I work in tropical medicine.",
+    "I prefer mild food and crisp apples.",
+    "I work at a Four Seasons hotel.",
+    "I have a winter job.",
+    "I want somewhere warm in winter.",
+    "I enjoy snow sports on vacation.",
+    "I love the Mediterranean diet and tropical fruit.",
+    "I want to explore Mediterranean cities.",
+    "I work for a tropical fruit importer.",
+    "I'd like a tropical or temperate climate.",
+    "I love cold weather. I also want a tropical climate.",
+    "I do not want a tropical climate.",
+  ])("leaves ambiguous or unrelated climate cues for review in %s", text => {
+    const result = normalizeProfileHeuristic(text, "");
+    expect(result.inputs.preferredClimate).toBeUndefined();
+    expect(result.readback.some(row => row.key === "preferredClimate")).toBe(false);
+  });
+
+  it.each([
+    ["I want four seasons with cold winters.", "temperate"],
+    ["I prefer a temperate climate with mild winters.", "temperate"],
+    ["I like cold brew and want four seasons.", "temperate"],
+    ["I love Mediterranean cuisine and cold weather.", "cold"],
+    ["I want a cold climate with snow.", "cold"],
+    ["I enjoy snow.", "cold"],
+    ["I prefer the cold.", "cold"],
+    ["I love cold winters.", "cold"],
+    ["I want to live somewhere tropical.", "tropical"],
+    ["I like tropical places.", "tropical"],
+    ["We prefer temperate regions.", "temperate"],
+    ["My preferred climate is mild.", "mediterranean"],
+    ["I prefer a Mediterranean climate.", "mediterranean"],
+    ["I need mild weather.", "mediterranean"],
+    ["I want a hot climate year-round.", "tropical"],
+    ["I love humid weather.", "tropical"],
+    ["Climate: tropical", "tropical"],
+    ["Temperate", "temperate"],
+  ])("recognizes climate preferences in %s", (text, expected) => {
+    const result = normalizeProfileHeuristic(text, "");
+    expect(result.inputs.preferredClimate).toBe(expected);
+    expect(result.readback.find(row => row.key === "preferredClimate")?.value.toLowerCase()).toBe(expected);
+  });
+});
