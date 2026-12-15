@@ -10,13 +10,15 @@ export function BrandMark({
   size,
   pin = "#2fbcae",
   well = "#14160f",
+  viewBox = "0 0 24 24",
 }: {
   size: number;
   pin?: string;
   well?: string;
+  viewBox?: string;
 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <svg width={size} height={size} viewBox={viewBox} fill="none">
       {/* teardrop pin */}
       <path d="M12 22.6c4.75-4.3 7.05-7.75 7.05-11.1A7.05 7.05 0 1 0 4.95 11.5c0 3.35 2.3 6.8 7.05 11.1Z" fill={pin} />
       {/* globe well (negative space) */}
@@ -31,19 +33,20 @@ export function BrandMark({
 
 /** Full-bleed icon canvas (dark, subtle teal glow) — for favicons / PWA / og profile. */
 export function BrandIcon({ size }: { size: number }) {
-  const glyph = Math.round(size * 0.56);
+  const glyph = Math.round(size * (size <= 64 ? 0.96 : 0.88));
   return (
     <div
       style={{
         display: "flex",
-        width: "100%",
-        height: "100%",
+        width: size,
+        height: size,
         alignItems: "center",
         justifyContent: "center",
-        background: "radial-gradient(120% 120% at 30% 20%, #21271a 0%, #171a12 45%, #0d0f0a 100%)",
+        backgroundColor: "#14160f",
+        backgroundImage: "radial-gradient(120% 120% at 30% 20%, #21271a 0%, #171a12 45%, #0d0f0a 100%)",
       }}
     >
-      <BrandMark size={glyph} />
+      <BrandMark size={glyph} viewBox="0 1.5 24 24" />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useId, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 export function ScoreRing({
@@ -40,7 +40,7 @@ export function ScoreRing({
   }, [score]);
 
   const offset = circ - (shown / 100) * circ;
-  const gradId = tone === "dark" ? "ringGradDark" : "ringGradLight";
+  const gradId = useId();
 
   return (
     <div className={cn("relative inline-grid place-items-center", blurred && "blur-[6px]")} style={{ width: size, height: size }}>
@@ -83,7 +83,7 @@ export function ScoreRing({
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <div className="text-4xl font-light tabular-nums leading-none tracking-tight">{Math.round(shown)}</div>
+          <div className="text-4xl font-light tabular-nums leading-none tracking-tight">{Math.round(score)}</div>
           {label && (
             <div
               className={cn(

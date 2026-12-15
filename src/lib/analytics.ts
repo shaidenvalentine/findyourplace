@@ -13,10 +13,10 @@
  *   quiz_complete → Lead          (the key pre-purchase optimization event)
  *   paywall_view  → AddToCart
  *   checkout_start→ InitiateCheckout
- *   purchase      → Purchase       (also fired server-side in the webhook via CAPI)
+ *   purchase      → Purchase       (webhook only)
  */
 
-import { META_STANDARD, type FunnelEvent } from "@/lib/metaEvents";
+import { isPrivatePage, META_STANDARD, type FunnelEvent } from "@/lib/metaEvents";
 import { isAnalyticsEvent, type AnalyticsEventName } from "@/lib/analytics/events";
 import { acquisitionSource } from "@/lib/analytics/acquisition";
 
@@ -65,7 +65,7 @@ function logFirstParty(
     const body = JSON.stringify({
       name,
       sessionId: sessionId(),
-      path: window.location.pathname,
+      path: window.location.pathname.startsWith("/results/") ? "/results" : window.location.pathname,
       ...extra,
       source: extra.source ?? acquisitionSource(),
     });
@@ -105,6 +105,9 @@ export function track(event: FunnelEvent, params: Params = {}): void {
   // First-party mirror so our own admin funnel matches what Meta receives.
   if (isAnalyticsEvent(event)) logFirstParty(event, { runId: params.runId ?? null });
 
+  // A pixel loaded earlier may still exist after SPA navigation.
+  if (event === "purchase" || isPrivatePage(window.location.pathname)) return;
+
   // 1) Browser Pixel (no PII — email is server-only).
   const fbq = (window as unknown as { fbq?: Fbq }).fbq;
   if (typeof fbq === "function") {
@@ -116,7 +119,7 @@ export function track(event: FunnelEvent, params: Params = {}): void {
     const body = JSON.stringify({
       event,
       eventId,
-      eventSourceUrl: window.location.href,
+      eventSourceUrl: window.location.origin + (window.location.pathname.startsWith("/results/") ? "/results" : window.location.pathname),
       value: params.value,
       currency: params.currency,
       email,

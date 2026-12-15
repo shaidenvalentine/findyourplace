@@ -1,113 +1,147 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Download, Expand, Loader2, RotateCw, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { FreeRun } from "@/lib/run";
-import { Share2, Check, Loader2, Download } from "lucide-react";
+import { shareSlide } from "./shareCards";
 
-/**
- * "Wrapped"-style share set — a swipeable deck of stunning 9:16 slides (identity, the
- * 61→94 gap, the tax flex, the place, a CTA). Sharing the SET (not one card) is what pulls
- * friends in. Uses the Web Share API with all images; falls back to downloading them.
- */
-export function ShareSlides({ free, variant }: { free: FreeRun; variant: "teaser" | "reveal" }) {
-  const runId = free.runId;
-  // Decks designed for what people ACTUALLY share. The flagship is the Place DNA card:
-  // an identity flex (radar fingerprint + archetype) PLUS a game for the viewer (the
-  // redacted coordinates of the #1 place) — a share that starts conversations.
-  // Post-unlock swaps in the place reveal; a soft CTA closes the deck.
-  const slides = useMemo(() => {
-    return variant === "reveal" ? ["dna", "place", "cta"] : ["dna", "place"];
-  }, [variant]);
+type ImageAsset = { file: File; url: string };
 
+function Story({ src, label, id }: { src: string; label: string; id: string }) {
+  const [asset, setAsset] = useState<ImageAsset | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const preview = useRef<HTMLDialogElement>(null);
 
-  const text =
-    variant === "reveal"
-      ? `I'm ${free.personality.archetype} — and I just found my place. Where's yours?`
-      : `I'm ${free.personality.archetype}. My #1 place on Earth scored ${free.topTease.score}/100 — guess where it is.`;
-  const resultUrl = typeof window !== "undefined" ? `${window.location.origin}/results/${runId}` : "";
-
-  async function fetchFiles(): Promise<File[]> {
-    const files: File[] = [];
-    for (const id of slides) {
-      const res = await fetch(`/api/share/${runId}?slide=${id}`);
-      const blob = await res.blob();
-      files.push(new File([blob], `find-your-place-${id}.png`, { type: "image/png" }));
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    let disposed = false;
+    let url: string | undefined;
+    async function load() {
+      try {
+        const res = await fetch(src, { signal: controller.signal, cache: "no-store" });
+        if (!res.ok) throw new Error();
+        const blob = await res.blob();
+        if (disposed) return;
+        if (!blob.size || blob.type !== "image/png") throw new Error();
+        const file = new File([blob], `find-your-place-${id}.png`, { type: blob.type });
+        url = URL.createObjectURL(file);
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        if (image.naturalWidth !== 1080 || image.naturalHeight !== 1920) throw new Error();
+        if (!disposed) setAsset({ file, url });
+      } catch {
+        if (!disposed) setFailed(true);
+      } finally {
+        clearTimeout(timeout);
+      }
     }
-    return files;
-  }
+    void load();
+    return () => {
+      disposed = true;
+      clearTimeout(timeout);
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [src, id, attempt]);
 
   async function share() {
+    if (!asset || busy) return;
     setBusy(true);
-    try {
-      const files = await fetchFiles();
-      const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
-      if (nav.share && nav.canShare?.({ files })) {
-        await nav.share({ files, text, url: resultUrl });
-      } else {
-        for (const f of files) {
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(f);
-          a.download = f.name;
-          a.click();
-          URL.revokeObjectURL(a.href);
-          await new Promise((r) => setTimeout(r, 150));
-        }
-        try {
-          await navigator.clipboard.writeText(resultUrl);
-        } catch {
-          /* ignore */
-        }
-      }
-      setDone(true);
-      setTimeout(() => setDone(false), 2500);
-    } catch {
-      /* cancelled */
-    } finally {
-      setBusy(false);
+    const outcome = await shareSlide(asset.file);
+    setBusy(false);
+    if (outcome === "save") {
+      setSaving(true);
+      if (!preview.current?.open) preview.current?.showModal();
     }
   }
 
-  return (
-    <div>
-      {/* Swipeable preview */}
-      <div className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1">
-        {slides.map((id, i) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={id}
-            src={`/api/share/${runId}?slide=${id}`}
-            alt={`slide ${i + 1}`}
-            loading="lazy"
-            decoding="async"
-            className="aspect-[9/16] w-32 shrink-0 snap-center rounded-lg border border-border object-cover"
-          />
-        ))}
-      </div>
-      <Button
-        onClick={share}
-        disabled={busy}
-        variant={variant === "reveal" ? "gradient" : "outline"}
-        size="lg"
-        className="mt-3 w-full"
-      >
-        {busy ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : done ? (
-          <Check className="size-4" />
-        ) : navigatorHasShare() ? (
-          <Share2 className="size-4" />
-        ) : (
-          <Download className="size-4" />
-        )}
-        {done ? "Shared!" : `Share my ${slides.length} slides`}
+  const actions = asset && (
+    <div className="flex items-center gap-1.5">
+      {!saving && (
+        <Button type="button" variant="gradient" className="flex-1 px-2" onClick={share} disabled={busy} aria-label={`Share ${label}`}>
+          {busy ? <Loader2 className="animate-spin" /> : <Share2 />} Share
+        </Button>
+      )}
+      <Button asChild variant={saving ? "gradient" : "outline"} size={saving ? "md" : "icon"} className={saving ? "flex-1" : ""}>
+        <a href={asset.url} download={asset.file.name} aria-label={`Save ${label}`} title="Save image">
+          <Download />{saving && "Save image"}
+        </a>
       </Button>
     </div>
   );
+
+  return (
+    <li className="w-[min(78%,51svh)] max-w-[280px] shrink-0 snap-center space-y-3 sm:w-auto sm:flex-1">
+      {asset ? (
+        <>
+          <button type="button" onClick={() => preview.current?.showModal()} aria-label={`Preview ${label}`}
+            className="group relative block w-full cursor-zoom-in overflow-hidden rounded-2xl border border-white/20">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="aspect-[9/16] w-full" src={asset.url} alt={label} />
+            <span className="absolute right-2 top-2 rounded-full bg-black/50 p-2 text-white backdrop-blur-sm group-hover:bg-black/75"><Expand className="size-4" /></span>
+          </button>
+          {actions}
+          <dialog ref={preview} aria-label={label} onClose={() => setSaving(false)}
+            className="fixed inset-0 m-auto max-h-[96dvh] w-[min(94vw,46dvh)] overflow-auto rounded-3xl border border-white/15 bg-background p-3 text-foreground backdrop:bg-black/80 backdrop:backdrop-blur-sm">
+            <div className="relative mb-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="mx-auto max-h-[66dvh] w-auto rounded-xl" src={asset.url} alt={label} />
+              <Button type="button" size="icon" variant="outline" className="absolute right-1 top-1 bg-black/65 text-white" onClick={() => preview.current?.close()} aria-label="Close preview"><X /></Button>
+            </div>
+            {saving && <p role="status" className="mb-3 text-center text-sm">Save the image or press and hold it to add it to Photos. Then open Instagram Stories and choose the image.</p>}
+            {actions}
+          </dialog>
+        </>
+      ) : (
+        <div className="grid aspect-[9/16] place-content-center gap-3 rounded-2xl border border-border bg-black/20 p-2 text-center text-sm" role="status">
+          {failed ? <>
+            <span>Couldn’t load {label}.</span>
+            <Button type="button" variant="outline" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}><RotateCw /> Retry</Button>
+          </> : <><Loader2 className="mx-auto animate-spin" />Preparing {label}…</>}
+        </div>
+      )}
+    </li>
+  );
 }
 
-function navigatorHasShare(): boolean {
-  return typeof navigator !== "undefined" && "share" in navigator;
+export function ShareSlides({ runId, variant }: { runId: string; variant: "teaser" | "reveal" }) {
+  const section = useRef<HTMLElement>(null);
+  const [nearby, setNearby] = useState(false);
+  useEffect(() => {
+    if (!section.current || !("IntersectionObserver" in window)) {
+      setNearby(true);
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setNearby(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "900px" });
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const slides = [
+    ["dna", "your place DNA"],
+    ["place", variant === "reveal" ? "your top match" : "your mystery match"],
+    ...(variant === "reveal" ? [["cta", "the quiz invitation"]] : []),
+  ];
+  return (
+    <section ref={section} aria-label="Story gallery" className="glass min-h-96 rounded-3xl p-4 sm:p-6">
+      <h2 className="text-2xl font-medium tracking-tight">Your story cards</h2>
+      <p className="mb-5 mt-1 text-sm text-muted-foreground">Tap a card to preview. Choose Share for Instagram Stories if available, or save the image.</p>
+      {nearby && <ul className="flex snap-x snap-mandatory justify-start gap-3 overflow-x-auto p-1 pb-3 sm:justify-center sm:gap-4">
+        {slides.map(([id, label]) => (
+          <Story key={`${runId}-${variant}-${id}`} id={id} label={label}
+            src={`/api/share/${encodeURIComponent(runId)}?slide=${id}&view=${variant}`} />
+        ))}
+      </ul>}
+    </section>
+  );
 }

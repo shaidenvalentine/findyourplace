@@ -18,8 +18,10 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   // reversing a dislike or inventing a preference from a substring (sea/research).
   // Ambiguous negative clauses are left for the editable preference review.
   const clauses = t.split(/[.!?;\n]|\bbut\b/);
-  const negative = /\b(?:not|never|no|hate|hates|dislike|dislikes|avoid|avoids|without|don't|doesn't|isn't|aren't|can't|cannot)\b/;
-  const affirmative = clauses.filter(c => !negative.test(c.replace(/\bnot only\b/g, "")));
+  const negative = /\b(?:not|never|no|hate|hates|dislike|dislikes|avoid|avoids|avoiding|without|[a-z]+n't|cannot)\b/;
+  const affirmative = clauses
+    .map(clause => clause.split(/,\s*(?:and\s+)?(?:avoid|avoiding)\b/, 1)[0])
+    .filter(clause => !negative.test(clause.replace(/\bnot only\b/g, "")));
   const has = (...words: string[]) => words.some(w => {
     const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const pattern = new RegExp(`\\b${escaped}\\b`);
@@ -38,13 +40,35 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   else if (has("cold", "snow", "winter", "crisp")) inputs.preferredClimate = "cold";
   else if (has("four seasons", "temperate", "moderate climate")) inputs.preferredClimate = "temperate";
 
-  // beach vs mountain
-  const wantsBeach = has("beach", "beaches", "ocean", "coast", "surf", "sea");
-  const wantsMountains = has("mountain", "mountains", "hiking", "alpine", "ski", "trail", "trails");
-  // Preserve both expressed options; source-code branch order is not a priority.
-  if (wantsBeach && wantsMountains) inputs.beachMountain = "either";
-  else if (wantsBeach) inputs.beachMountain = "beach";
-  else if (wantsMountains) inputs.beachMountain = "mountains";
+  // Direct comparisons name the rejected alternative too. Only interpret a
+  // complete contrast, so "I travel from the coast to the mountains" stays neutral.
+  const beach = "(?:beach(?:es)?|ocean|coast|sea|surf(?:ing)?|coastal (?:towns?|cities|city|villages?))";
+  const mountain = "(?:mountains?|hiking|ski(?:ing)?|trails?|alpine)";
+  const terrain = `(?:${beach}|${mountain})`;
+  const comparison = new RegExp(
+    `^(?:(?:i|we) )?(?:(?:would )?choose|prefer) (?:the )?(${terrain}) (?:to|over|rather than) (?:the )?${terrain}$`,
+  );
+  const contrast = new RegExp(
+    `^(?:(?:i|we) )?(?:like|love|want|prefer|enjoy) (?:the )?(${terrain}),? (?:not|rather than) (?:the )?${terrain}$`,
+  );
+  const choice = new Set<"beach" | "mountains">();
+  const beachPattern = new RegExp(`\\b${beach}\\b`);
+  for (const clause of clauses) {
+    const value = clause.trim().replace(/\s+/g, " ");
+    const selected = (value.match(comparison) ?? value.match(contrast))?.[1];
+    if (selected) choice.add(beachPattern.test(selected) ? "beach" : "mountains");
+  }
+
+  // Keep mutually acceptable options distinct from contradictory comparisons.
+  const mountainPattern = new RegExp(`\\b${mountain}\\b`);
+  const wantsBeach = affirmative.some(c => beachPattern.test(c.replace(/\bsurf(?:ing)? (?:the )?(?:web|internet|net)\b/g, "")));
+  const wantsMountains = affirmative.some(c => mountainPattern.test(c));
+  if (choice.size === 1) inputs.beachMountain = [...choice][0];
+  else if (!choice.size) {
+    if (wantsBeach && wantsMountains) inputs.beachMountain = "either";
+    else if (wantsBeach) inputs.beachMountain = "beach";
+    else if (wantsMountains) inputs.beachMountain = "mountains";
+  }
 
   // 3 — rhythm / noise
   if (has("quiet", "slow", "calm", "peaceful", "introvert")) inputs.noiseTolerance = "low";
@@ -60,14 +84,14 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   if (remoteEmployment || has("work from anywhere", "online business")) inputs.workStyle = "remote";
   // 5 — community
   const vibes: NonNullable<ExtractedProfile["communityVibes"]> = [];
-  if (has("nomad", "remote community", "coworking")) vibes.push("digital-nomad");
-  if (has("founder", "startup scene", "builders")) vibes.push("startup");
-  if (has("expat", "international")) vibes.push("expat");
-  if (has("local culture", "locals", "authentic")) vibes.push("local");
+  if (has("nomad", "nomads", "remote community", "coworking")) vibes.push("digital-nomad");
+  if (has("founder", "founders", "startup scene", "builders")) vibes.push("startup");
+  if (has("expat", "expats", "expatriate community", "international community", "international crowd", "international social scene")) vibes.push("expat");
+  if (has("local culture", "locals", "local community")) vibes.push("local");
   if (vibes.length) inputs.communityVibes = vibes;
 
   // 6 — money / tax
-  if (has("tight budget", "affordable", "cheap", "frugal", "stretch")) inputs.budgetRange = "budget";
+  if (has("tight budget", "affordable", "cheap", "frugal", "stretch my budget", "stretch our budget", "stretch my money", "stretch my dollar")) inputs.budgetRange = "budget";
   // This enum means no spending ceiling in the quiz, not premium taste or a
   // high-but-unspecified amount. Leave ambiguous amounts for preference review.
   else if (has("unlimited budget", "budget is unlimited", "unrestricted budget")) inputs.budgetRange = "luxury";
@@ -86,7 +110,7 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   }
 
   // 7 — temperament
-  if (has("risk-averse", "stability", "secure", "cautious")) inputs.riskTolerance = "low";
+  if (has("risk-averse", "stability", "cautious")) inputs.riskTolerance = "low";
 
   // 8 — wellness / health
   if (has("fitness", "gym", "yoga", "wellness", "health-conscious", "active")) {
@@ -101,7 +125,7 @@ export function normalizeProfileHeuristic(text: string, currentCity: string): No
   else if (carePriority("important|nice[- ]to[- ]have")) inputs.healthcarePriority = "nice";
 
   // safety
-  if (has("safe", "safety", "low crime", "secure")) inputs.safetyPriority = "top-priority";
+  if (has("safe", "safety", "low crime", "secure neighborhood", "secure neighbourhood", "secure city", "secure area")) inputs.safetyPriority = "top-priority";
 
   // travel connectivity
   const airportPriority = (priority: string) => affirmative.some(c =>

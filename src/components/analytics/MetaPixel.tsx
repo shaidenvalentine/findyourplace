@@ -1,5 +1,6 @@
 "use client";
 
+import { isPrivatePage } from "@/lib/metaEvents";
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -17,13 +18,14 @@ export function MetaPixel() {
   const pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID;
   const pathname = usePathname();
   const firstLoad = useRef(true);
+  const privatePage = isPrivatePage(pathname);
 
   useEffect(() => {
-    logEvent("landing_view");
-  }, [pathname]);
+    if (!privatePage) logEvent("landing_view");
+  }, [pathname, privatePage]);
 
   useEffect(() => {
-    if (!pixelId) return;
+    if (!pixelId || privatePage) return;
     // The base pixel code already fires the initial PageView on load. Only fire on
     // SUBSEQUENT client route changes so the first page view isn't double-counted.
     if (firstLoad.current) {
@@ -32,9 +34,9 @@ export function MetaPixel() {
     }
     const fbq = (window as unknown as { fbq?: (...a: unknown[]) => void }).fbq;
     if (typeof fbq === "function") fbq("track", "PageView");
-  }, [pixelId, pathname]);
+  }, [pixelId, pathname, privatePage]);
 
-  if (!pixelId) return null;
+  if (!pixelId || privatePage) return null;
 
   return (
     <Script id="meta-pixel" strategy="afterInteractive">

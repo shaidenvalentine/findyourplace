@@ -23,7 +23,7 @@ export default function TermsPage() {
       </header>
 
       <h1 className="mt-8 text-3xl font-light tracking-[-0.02em] sm:text-4xl">Terms of Service</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Effective July 2, 2026 · findyourplace.app</p>
+      <p className="mt-2 text-sm text-muted-foreground">Updated December 15, 2026 · findyourplace.app</p>
 
       <div className="mt-8 flex flex-col gap-6 text-sm leading-relaxed text-muted-foreground [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-foreground">
         <section>
@@ -36,6 +36,10 @@ export default function TermsPage() {
           </p>
         </section>
 
+        <section>
+          <h2>Optional Plus membership</h2>
+          <p>Plus is a separate monthly subscription at US $9.99 plus applicable tax. It renews automatically each month until cancelled. Visit <Link href="/dashboard#billing" className="underline">Account → Membership &amp; billing</Link> to manage or cancel through Lemon Squeezy. Cancellation stops future renewals. Access continues through the paid period. Your one-time report remains available. Cost updates appear in your account when our estimates change.</p>
+        </section>
         <section>
           <h2>Not professional advice</h2>
           <p className="mt-2">
@@ -51,7 +55,7 @@ export default function TermsPage() {
           <p className="mt-2">
             The unlock is a one-time digital purchase, delivered instantly, processed by Lemon Squeezy
             or Stripe. <span className="font-medium text-foreground">7-day refund promise:</span> if
-            you&apos;re not blown away, message @shaiden on Instagram within 7 days of purchase with your receipt and we&apos;ll refund you in
+            you&apos;re not blown away, <Link className="underline" href="/support">email support</Link> within 7 days of purchase with your receipt and we&apos;ll refund you in
             full — no forms, no hoops.
           </p>
         </section>
@@ -90,9 +94,7 @@ export default function TermsPage() {
         <section>
           <h2>Contact</h2>
           <p className="mt-2">
-            <a className="text-foreground underline underline-offset-4" href="https://www.instagram.com/shaiden/">
-              message @shaiden on Instagram
-            </a>
+            <Link className="text-foreground underline underline-offset-4" href="/support">Email support</Link>
           </p>
         </section>
       </div>

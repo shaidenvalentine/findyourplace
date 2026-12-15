@@ -23,7 +23,7 @@ export default function PrivacyPage() {
       </header>
 
       <h1 className="mt-8 text-3xl font-light tracking-[-0.02em] sm:text-4xl">Privacy Policy</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Effective July 2, 2026 · findyourplace.app</p>
+      <p className="mt-2 text-sm text-muted-foreground">Updated December 15, 2026 · findyourplace.app</p>
 
       <div className="mt-8 flex flex-col gap-6 text-sm leading-relaxed text-muted-foreground [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-foreground">
         <section>
@@ -64,6 +64,19 @@ export default function PrivacyPage() {
         </section>
 
         <section>
+          <h2>Planner and feedback</h2>
+          <p className="mt-2">
+            Saving a shortlist stores place IDs, the budget, season and priority in this browser.
+            Clear it on the planner page. We count planner actions and membership feedback using a
+            browser identifier and campaign labels. These events exclude your planner choices.
+          </p>
+        </section>
+        <section>
+          <h2>Accounts and support</h2>
+          <p>Signing in uses a single-use email code and a session cookie that lasts up to 30 days. Sign out to end that session. We store membership status, billing references and dates, and any shortlist, preferences and cost baseline you save to your account. You can delete the account shortlist in Account. Device saves are separate and stay in your browser until cleared.</p>
+          <p>When you contact support, we forward your reply address and message to our support inbox. We use request limits to reduce unwanted messages.</p>
+        </section>
+        <section>
           <h2>Where data lives</h2>
           <p className="mt-2">
             Results and emails are stored with our infrastructure providers (Vercel, Supabase).
@@ -84,9 +97,7 @@ export default function PrivacyPage() {
           <h2>Contact</h2>
           <p className="mt-2">
             Questions or requests:{" "}
-            <a className="text-foreground underline underline-offset-4" href="https://www.instagram.com/shaiden/">
-              message @shaiden on Instagram
-            </a>
+            <Link className="text-foreground underline underline-offset-4" href="/support">Email support</Link>
             . We may update this policy as the product evolves; the effective date above always reflects
             the current version.
           </p>

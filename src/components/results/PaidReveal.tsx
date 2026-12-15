@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { RankedPlace } from "@/lib/run";
 import type { AnnualCircuit } from "@/lib/circuitGenerator";
 import { getMonthAbbrev } from "@/lib/circuitGenerator";
+import { PlanMatches } from "./PlanMatches";
 import { MovePlan } from "./MovePlan";
 import { PlacePhoto } from "@/components/places/PlacePhoto";
 import { PlaceProfile } from "@/components/places/PlaceProfile";
@@ -13,11 +14,33 @@ import { LOCATIONS } from "@/data/locations";
 import Link from "next/link";
 import { Check, Trophy, Coins, Plane, Globe2, ChevronDown } from "lucide-react";
 
-export function PaidReveal({ ranking, circuit }: { ranking: RankedPlace[]; circuit: AnnualCircuit | null }) {
+export function PaidReveal({ runId, ranking, circuit }: { runId: string; ranking: RankedPlace[]; circuit: AnnualCircuit | null }) {
   const top = ranking[0];
+  const hero = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!hero.current || !window.IntersectionObserver) return;
+    let visible = false;
+    let reported = false;
+    function report() {
+      if (!visible || reported || document.visibilityState !== "visible") return;
+      reported = true;
+      void fetch(`/api/result/${runId}/displayed`, { method: "POST", keepalive: true }).catch(() => {});
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      report();
+    });
+    observer.observe(hero.current);
+    document.addEventListener("visibilitychange", report);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", report);
+    };
+  }, [runId]);
   return (
     <div className="flex flex-col gap-5">
-      <TopMatchHero place={top} />
+      <div ref={hero}><TopMatchHero place={top} /></div>
+      <PlanMatches ranking={ranking} />
       <MovePlan place={top} />
       <TaxDeepDive place={top} />
       {circuit && circuit.stops.length > 0 && <CircuitSection circuit={circuit} />}

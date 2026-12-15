@@ -1,3 +1,5 @@
+import { PhotoWithFallback } from "./PhotoWithFallback";
+import { localScene } from "@/data/scenes";
 import type { Location } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +35,7 @@ export function PlacePhoto({
   rounded = "rounded-xl",
   decorative = false,
 }: {
-  location?: Pick<Location, "name" | "image_url"> | null;
+  location?: Pick<Location, "name"> & Partial<Pick<Location, "id" | "image_url">> | null;
   className?: string;
   /** Intrinsic display width (px) of the slot — drives the requested Wikimedia size. */
   w?: number;
@@ -44,13 +46,13 @@ export function PlacePhoto({
   decorative?: boolean;
 }) {
   const raw = location?.image_url ?? null;
-  const src = raw ? sizedWikimedia(raw, w) : null;
-  const src2x = raw ? sizedWikimedia(raw, w * 2) : null;
+  const local = localScene(location?.id);
+  const src = local?.src ?? (raw ? sizedWikimedia(raw, w) : null);
+  const src2x = !local && raw ? sizedWikimedia(raw, w * 2) : null;
   return (
     <div className={cn("relative overflow-hidden bg-muted", rounded, className)}>
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <PhotoWithFallback key={src}
           src={src}
           srcSet={src2x ? `${src} 1x, ${src2x} 2x` : undefined}
           alt={decorative ? "" : location?.name ? `${location.name}` : ""}

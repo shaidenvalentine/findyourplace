@@ -53,7 +53,7 @@ export async function sendCapiEvent(opts: {
       {
         event_name: META_STANDARD[opts.event],
         event_time: Math.floor(Date.now() / 1000),
-        event_id: opts.eventId,
+        event_id: opts.event === "purchase" ? sha256(opts.eventId) : opts.eventId,
         action_source: "website",
         event_source_url: opts.eventSourceUrl,
         user_data: userData,

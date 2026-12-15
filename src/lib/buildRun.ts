@@ -6,12 +6,12 @@ import { computeLifeChange } from "@/lib/lifeChange";
 import { computeConfidence } from "@/lib/confidence";
 import { computeTaxComparison } from "@/lib/tax";
 import { toRankedPlace, type ScoredRun, type RunSource } from "@/lib/run";
-import { displayFit } from "@/lib/match/engine";
+import { assessedFitLabels, displayFit } from "@/lib/match/engine";
 import type { OnboardingData } from "@/types/onboarding";
 
 // Bump when ranking, circuit scoring, or dataset changes affect results.
 // This identifies a computation, not a certification of matching accuracy.
-export const SCORING_VERSION = "2026-11-02.1";
+export const SCORING_VERSION = "2026-12-14.1";
 
 /**
  * Single source of truth for turning inputs into a fully ScoredRun. Used by /api/score
@@ -28,6 +28,11 @@ export function buildScoredRun(opts: {
 
   const matches = scoreLocations(LOCATIONS, inputs);
   const top = matches[0];
+  const assessed = assessedFitLabels(inputs);
+  const dimensions = top.categoryScores.filter(c => assessed.has(c.label))
+    .map(c => ({ label: c.label, score: displayFit(c.score) }))
+    .sort((a, b) => b.score - a.score);
+  const { monthly_budget_usd: monthly, avg_temp_winter: winter, avg_temp_summer: summer } = top.location;
   const currentCityFit = scoreCurrentCity(currentCity || "unknown", LOCATIONS, inputs);
 
   // One place, one number. When the #1 match IS the user's current city (the loved-place
@@ -69,7 +74,17 @@ export function buildScoredRun(opts: {
     }),
     confidence: computeConfidence(inputs, matches),
     taxComparison: computeTaxComparison(inputs, top.location),
-    topTease: { score: top.displayScore, continent: top.location.continent, region: top.location.region },
+    topTease: {
+      score: top.displayScore, continent: top.location.continent, region: top.location.region,
+      preview: {
+        monthlyBudget: monthly && Number.isFinite(monthly) && monthly > 0 ? monthly : null,
+        winter: Number.isFinite(winter) ? winter : null,
+        summer: Number.isFinite(summer) ? summer : null,
+        strengths: top.reasons.filter(reason => !reason.startsWith("Dataset seasonal")).slice(0, 2),
+        tradeoffs: top.tradeoffs.slice(0, 2),
+        dimensions,
+      },
+    },
     ranking: matches.map(toRankedPlace),
     circuit,
     topCount: matches.length,

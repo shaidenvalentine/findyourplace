@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { deliverResults } from "@/lib/server/deliverResults";
 import { getRun, markUnlocked } from "@/lib/server/runStore";
 import { getCreatorStore } from "@/lib/creators/store";
 import { verifyLemonSignature } from "@/lib/server/lemonsqueezy";
@@ -48,6 +49,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  // The original listener can receive subscription changes without granting report access.
+  if (typeof event.meta?.event_name === "string" && event.meta.event_name.startsWith("subscription_")) {
+    const {config,receiveSubscription} = await import("@/lib/server/membership");
+    const member=config();
+    if (!member || member.sandbox) return NextResponse.json({received:false},{status:503});
+    const status=await receiveSubscription(raw,req.headers.get("x-signature"),{
+      ...member,secret:process.env.LEMONSQUEEZY_WEBHOOK_SECRET,
+    });
+    return NextResponse.json({received:status===200},{status});
+  }
+
   // Unlock on paid orders AND $0 orders (100%-off discount codes skip payment
   // processing, so LS may report them as `pending` instead of `paid`) — see
   // lemonOrderUnlocks for the full decision + its tests.
@@ -56,45 +68,54 @@ export async function POST(req: NextRequest) {
     if (attrs.test_mode ||
         String(attrs.store_id) !== process.env.LEMONSQUEEZY_STORE_ID ||
         String(attrs.first_order_item?.variant_id) !== process.env.LEMONSQUEEZY_VARIANT_ID) {
+      console.warn("LS order ignored", attrs.test_mode ? "test" :
+        String(attrs.store_id) !== process.env.LEMONSQUEEZY_STORE_ID ? "store" : "variant");
       return NextResponse.json({ received: true });
     }
     const runId = event.meta?.custom_data?.run_id;
-    if (runId && event.data?.id && Number.isInteger(attrs.total) && attrs.total! >= 0) {
-      if (!(await getRun(runId))) {
-        return NextResponse.json({ error: "Results not available; retry delivery." }, { status: 503 });
-      }
-      await markUnlocked(runId, {
-        providerRef: event.data?.id ? `ls_${event.data.id}` : null,
-        amountCents: attrs.total ?? PRICE_CENTS,
-      });
+    if (!runId || !event.data?.id || !Number.isInteger(attrs.total) || attrs.total! < 0) {
+      console.error("LS order missing result reference or valid total");
+      return NextResponse.json({ error: "Incomplete order" }, { status: 422 });
+    }
+    const run = await getRun(runId);
+    if (!run?.ranking?.length) {
+      return NextResponse.json({ error: "Results not available; retry delivery." }, { status: 503 });
+    }
+    await markUnlocked(runId, {
+      providerRef: event.data?.id ? `ls_${event.data.id}` : null,
+      amountCents: attrs.total ?? PRICE_CENTS,
+    });
 
-      // Server-verified Purchase → Meta CAPI (deduped with the client copy by event_id).
-      await sendCapiEvent({
-        event: "purchase",
-        eventId: `purchase_${runId}`,
-        value: (attrs.total ?? PRICE_CENTS) / 100,
-        currency: CURRENCY.toUpperCase(),
-        email: attrs.user_email ?? null,
-      });
+    if (!await deliverResults(run, "ls_" + event.data.id, attrs.user_email)) {
+      return NextResponse.json({ error: "Retry result email" }, { status: 503 });
+    }
+    if (attrs.total === 0) return NextResponse.json({ received: true });
 
-      // Record the creator conversion (50% cut by default).
-      const run = await getRun(runId);
-      const orderId = event.data?.id;
-      if (run?.creatorId && orderId) {
-        const store = getCreatorStore();
-        const creator = await store.getCreatorById(run.creatorId);
-        if (creator) {
-          const amountCents = attrs.total ?? PRICE_CENTS; // LS `total` is in cents
-          await store.recordConversion({
-            creatorId: creator.id,
-            runId,
-            stripeSessionId: `ls_${orderId}`, // provider ref → idempotency key
-            email: attrs.user_email ?? null,
-            amountCents,
-            creatorCutCents: Math.round((amountCents * creator.revSharePct) / 100),
-            status: "pending",
-          });
-        }
+    // Server-verified Purchase → Meta CAPI (deduped with the client copy by event_id).
+    await sendCapiEvent({
+      event: "purchase",
+      eventId: `purchase_${runId}`,
+      value: (attrs.total ?? PRICE_CENTS) / 100,
+      currency: CURRENCY.toUpperCase(),
+      email: attrs.user_email ?? null,
+    });
+
+    // Record the creator conversion (50% cut by default).
+    const orderId = event.data?.id;
+    if (run?.creatorId && orderId) {
+      const store = getCreatorStore();
+      const creator = await store.getCreatorById(run.creatorId);
+      if (creator) {
+        const amountCents = attrs.total ?? PRICE_CENTS; // LS `total` is in cents
+        await store.recordConversion({
+          creatorId: creator.id,
+          runId,
+          stripeSessionId: `ls_${orderId}`, // provider ref → idempotency key
+          email: attrs.user_email ?? null,
+          amountCents,
+          creatorCutCents: Math.round((amountCents * creator.revSharePct) / 100),
+          status: "pending",
+        });
       }
     }
   }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendCapiEvent } from "@/lib/server/metaCapi";
-import type { FunnelEvent } from "@/lib/metaEvents";
+import { META_STANDARD, type FunnelEvent } from "@/lib/metaEvents";
 
 /**
  * Mirrors a client funnel event to the Meta Conversions API, enriching it with the
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
-  if (!body.event || !body.eventId) return NextResponse.json({ ok: false }, { status: 400 });
+  if (!body.event || !Object.hasOwn(META_STANDARD, body.event) || body.event === "purchase" || !body.eventId) return NextResponse.json({ ok: false }, { status: 400 });
 
   const fwd = req.headers.get("x-forwarded-for");
   await sendCapiEvent({

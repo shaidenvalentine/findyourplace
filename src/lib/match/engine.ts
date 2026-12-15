@@ -36,7 +36,7 @@ export const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS);
 
 const NEUTRAL = 50;
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
-const num = (v: number | null | undefined, fallback: number) => (typeof v === "number" ? v : fallback);
+const num = (v: number | null | undefined, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
 // ── Country aggregates (offline) — average dataset fields per country, used to impute
 // missing place data AND to synthesize a vector for an unlisted current city. ───────────
@@ -51,6 +51,11 @@ const AGG_FIELDS = [
   "startup_ecosystem_score",
 ] as const;
 
+function observed(value: number | null, key: (typeof AGG_FIELDS)[number]): value is number {
+  return typeof value === "number" && Number.isFinite(value)
+    && (!key.endsWith("_score") || (value >= 0 && value <= 100));
+}
+
 function buildAggregates(locations: Location[]) {
   const cached = aggregateCache.get(locations);
   if (cached) return cached;
@@ -59,7 +64,7 @@ function buildAggregates(locations: Location[]) {
     const a = byCountry.get(l.country) ?? {};
     for (const f of AGG_FIELDS) {
       const v = l[f] as number | null;
-      if (typeof v === "number") {
+      if (observed(v, f)) {
         a[f] = a[f] ?? { sum: 0, n: 0 };
         a[f].sum += v;
         a[f].n += 1;
@@ -80,7 +85,7 @@ function buildAggregates(locations: Location[]) {
 /** A place value with imputation: real field → else country average → else a neutral prior. */
 function field(loc: Location, key: (typeof AGG_FIELDS)[number], prior: number, locations: Location[]): number {
   const v = loc[key] as number | null;
-  if (typeof v === "number") return v;
+  if (observed(v, key)) return v;
   const agg = buildAggregates(locations).get(loc.country);
   if (agg && typeof agg[key] === "number") return agg[key];
   return prior;
@@ -112,8 +117,11 @@ function buildIdeal(p: OnboardingData): Ideal {
 
   // Climate — target-match on warmth.
   if (p.preferredClimate) {
-    const target = p.preferredClimate === "tropical" ? 95 : p.preferredClimate === "mediterranean" ? 78
-      : p.preferredClimate === "temperate" ? 55 : 30; // cold
+    // Use the same temperature scale as placeAttrs. These are model anchors
+    // for the midpoint of winter and summer, not predicted temperatures.
+    const midpoint = p.preferredClimate === "tropical" ? 28 : p.preferredClimate === "mediterranean" ? 20
+      : p.preferredClimate === "temperate" ? 15 : 8;
+    const target = (midpoint - 2) * 3;
     ideal.climate = { want: 1, target, tol: 22 };
   }
 
@@ -282,14 +290,19 @@ export function budgetCeilingFor(p: OnboardingData): number | null {
 }
 
 // Constraint reductions and explanations share one decision path.
-export function fitConstraints(loc: Location, p: OnboardingData, locations: Location[]): { factor: number; reason: string }[] {
+export function fitConstraints(loc: Location, p: OnboardingData): { factor: number; reason: string }[] {
   const failures: { factor: number; reason: string }[] = [];
-  const f = (k: (typeof AGG_FIELDS)[number], prior: number) => field(loc, k, prior, locations);
-  if ((p.safetyPriority === "top-priority" || p.mustHaves?.includes("safety") || p.dealBreakers?.includes("high-crime")) && f("safety_score", 65) < 55)
+  const below = (key: (typeof AGG_FIELDS)[number], threshold: number) => {
+    const value = loc[key];
+    return observed(value, key) && value < threshold;
+  };
+  if ((p.safetyPriority === "top-priority" || p.mustHaves?.includes("safety") || p.dealBreakers?.includes("high-crime")) && below("safety_score", 55))
     failures.push({ factor: 0.55, reason: "Safety rating falls below your stated requirement" });
-  if (p.mustHaves?.includes("beach") && f("beach_access_score", 0) < 35)
+  if (p.mustHaves?.includes("beach") && below("beach_access_score", 35))
     failures.push({ factor: 0.55, reason: "Beach access does not meet your beach requirement" });
-  if (p.beachMountain === "mountains" && f("mountain_access_score", 0) < 30)
+  else if (p.beachMountain === "beach" && below("beach_access_score", 35))
+    failures.push({ factor: 0.7, reason: "Limited beach access conflicts with your preference" });
+  if (p.beachMountain === "mountains" && below("mountain_access_score", 30))
     failures.push({ factor: 0.7, reason: "Limited mountain access conflicts with your preference" });
   // A scoring prior is not an observation: missing temperatures cannot establish
   // a factual climate conflict or justify an additional constraint penalty.
@@ -307,14 +320,14 @@ export function fitConstraints(loc: Location, p: OnboardingData, locations: Loca
       factor: Math.max(0.3, budgetCeiling / estimate),
       reason: `Estimated monthly cost of $${Math.round(estimate).toLocaleString("en-US")} exceeds your $${budgetCeiling.toLocaleString("en-US")} budget range`,
     });
-  } else if (((p.budgetRange === "budget" && !knownEstimate) || p.mustHaves?.includes("affordable") || p.dealBreakers?.includes("expensive")) && f("cost_of_living_score", 50) < 40) {
+  } else if (((p.budgetRange === "budget" && !knownEstimate) || p.mustHaves?.includes("affordable") || p.dealBreakers?.includes("expensive")) && below("cost_of_living_score", 40)) {
     failures.push({ factor: 0.6, reason: "Affordability rating conflicts with your budget requirement" });
   }
   return failures;
 }
 
-function constraintMultiplier(loc: Location, p: OnboardingData, locations: Location[]): number {
-  return fitConstraints(loc, p, locations).reduce((product, failure) => product * failure.factor, 1);
+function constraintMultiplier(loc: Location, p: OnboardingData): number {
+  return fitConstraints(loc, p).reduce((product, failure) => product * failure.factor, 1);
 }
 
 function weightedFit(cats: CategoryScoreV2[]): number {
@@ -322,29 +335,10 @@ function weightedFit(cats: CategoryScoreV2[]): number {
   return cats.reduce((s, c) => s + c.score * c.weight, 0) / w;
 }
 
-// Map the raw fit/resonance score (which, because unexpressed axes sit at neutral, tends
-// to cluster in the ~10..75 band) into a believable display range. This is a MONOTONIC
-// affine transform — it never changes rank order, only the displayed numbers. The old
-// curve (center 64, gain 1.6) pushed the bulk below its floor, so a real ranking read as a
-// wall of identical "35"s. This one (slope 0.95, intercept 22, floor 28) gives a genuine
-// #1 ~90+ and a smooth gradient down the list, with almost nothing pinned to the floor.
-// Tuned empirically against representative profiles; a distribution test locks it.
+// Display the same fit used for ranking, with only rounding and scale bounds.
 function spread(v: number): number {
-  return clamp(Math.round(22 + v * 0.95), 28, 99);
+  return clamp(Math.round(v), 0, 100);
 }
-
-/**
- * The ONE display transform, exported for every surface that shows a fit number.
- *
- * Composite scores (ranking displayScore, current-city ring) already pass through
- * spread(). Category/dimension numbers shown next to them MUST use the same transform,
- * or the math visibly breaks: spread() lifts the composite (~+22), so a "90" ring next
- * to raw bars topping out at 82 reads as a weighted average exceeding its parts.
- * Because spread is affine and category weights sum to 1, spread(weighted avg of raw)
- * === weighted avg of spread(raw) (mod clamps/rounding) — so displaying every number
- * through this function makes the composite provably sit inside the span of its parts.
- * Internal math stays raw; this is presentation only and never affects rank order.
- */
 export const displayFit = spread;
 
 // ── Revealed preference: cosine similarity of a candidate to the user's loved places. ────
@@ -389,7 +383,7 @@ export function rankLocationsV2(locations: Location[], p: OnboardingData): Ranke
 
   const scored = locations.map((loc) => {
     const cats = fitCategories(loc, p, locations);
-    const constraint = constraintMultiplier(loc, p, locations);
+    const constraint = constraintMultiplier(loc, p);
     const base = weightedFit(cats) * constraint;
 
     let resonance = 0;
@@ -447,18 +441,10 @@ export function scoreCurrentCityV2(input: string, locations: Location[], p: Onbo
   const r = resolvePlace(input, locations);
   const loc = r.location; // always a real Location (dataset match or country-synthesized)
   const cats = fitCategories(loc, p, locations);
-  const m = constraintMultiplier(loc, p, locations);
+  const m = constraintMultiplier(loc, p);
   const score = spread(weightedFit(cats) * m);
 
-  // Dimension tiles shown NEXT TO the composite ring. Two rules make the math read
-  // correctly to a skeptical eye:
-  //  1. Same display scale (spread) as the ring — raw tiles next to a spread ring made
-  //     "90 fit" float above tiles topping out at 82.
-  //  2. The six tiles are weight-normalized averages over a PARTITION of all 10
-  //     categories, using the user's own weights. That makes the ring EXACTLY the
-  //     weighted average of the tiles (spread is affine, so it commutes with convex
-  //     combinations): the composite provably sits inside [min tile, max tile] (±1
-  //     rounding), minus only the explicit deal-breaker penalty.
+  // Each tile groups the same weighted inputs as the composite, before constraints.
   const bucket = (...names: string[]) => {
     let sum = 0;
     let wsum = 0;

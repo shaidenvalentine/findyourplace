@@ -232,6 +232,6 @@ describe("scoring sanity — canonical user archetypes produce sensible #1s", ()
     const bali = scoreCurrentCity("Bali", LOCATIONS, profile).score;
     expect(reykjavik).toBeLessThan(lisbon); // terrible < mediocre
     expect(lisbon).toBeLessThan(bali); // mediocre < ideal
-    expect(lisbon).toBeGreaterThan(35); // not stuck at the old floor
+    expect(lisbon - reykjavik).toBeGreaterThan(5); // preserve meaningful separation
   });
 });

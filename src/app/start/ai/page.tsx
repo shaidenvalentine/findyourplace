@@ -10,6 +10,7 @@ import { AI_PROFILE_PROMPT } from "@/lib/aiPrompt";
 import { copyText } from "@/lib/utils";
 import { loadDraft } from "@/lib/draft";
 import { useScoreSubmit } from "@/lib/useScoreSubmit";
+import { MatchJourney } from "@/components/entry/MatchJourney";
 import { EditableReadback } from "@/components/entry/EditableReadback";
 import type { OnboardingData } from "@/types/onboarding";
 import { ArrowRight, Copy, Check, Loader2, Sparkles } from "lucide-react";
@@ -23,7 +24,7 @@ export default function AiProfilePage() {
   const [normErr, setNormErr] = useState<string | null>(null);
   const [inputs, setInputs] = useState<OnboardingData>({});
   const [usedModel, setUsedModel] = useState(false);
-  const { submit, submitting, error } = useScoreSubmit();
+  const { submit, submitting, error, transition } = useScoreSubmit();
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
   async function copyPrompt() {
@@ -64,8 +65,10 @@ export default function AiProfilePage() {
     }
   }
 
+  if (submitting) return <MatchJourney {...transition} />;
+
   return (
-    <main className="flex min-h-dvh flex-col">
+    <main className="world-view world-city flex min-h-dvh flex-col">
       <header className="mx-auto flex h-14 w-full max-w-xl items-center justify-between px-4">
         <Link href="/start" aria-label="Find Your Place">
           <Logo withWordmark={false} />

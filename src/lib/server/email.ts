@@ -1,43 +1,42 @@
 import "server-only";
+import { supportHtml } from "./emailSupport";
 
-/**
- * Transactional email via Resend — optional rail. No-ops cleanly until
- * RESEND_API_KEY is set (and EMAIL_FROM, once the domain is verified in Resend),
- * so the funnel never depends on it. Fire-and-forget: callers must never block
- * or fail a user action on email delivery.
- */
+/** Resend transport. Paid delivery callers must handle a false result. */
 
-const FROM_DEFAULT = "Find Your Place <hello@findyourplace.app>";
+const FROM_DEFAULT = "Find Your Place <hello@mail.findyourplace.app>";
 
 export function isEmailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY);
 }
 
-export async function sendEmail(opts: { to: string; subject: string; html: string }): Promise<boolean> {
+export async function sendEmail(opts: { to: string; subject: string; html: string; text?: string; key?: string; report?: string; replyTo?: string }): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json",
+        ...(opts.key ? { "Idempotency-Key": opts.key } : {}) },
       body: JSON.stringify({
         from: process.env.EMAIL_FROM || FROM_DEFAULT,
         to: opts.to,
+        reply_to: opts.replyTo,
         subject: opts.subject,
         html: opts.html,
+        text: opts.text,
+        attachments: opts.report ? [{
+          filename: "Find-Your-Place.txt", content: Buffer.from(opts.report).toString("base64"),
+        }] : undefined,
       }),
-      signal: ctrl.signal,
+      signal: AbortSignal.timeout(8000),
     });
-    clearTimeout(timer);
     return res.ok;
   } catch {
     return false; // email must never break the funnel
   }
 }
 
-/** The "here's your results link" email — sent on capture so the run is never lost. */
+/** The "here's your results link" email — sent to verified buyers so the run is never lost. */
 export function resultsLinkHtml(resultsUrl: string): string {
   return `
   <div style="background:#10161d;padding:40px 24px;font-family:'Space Grotesk',ui-sans-serif,system-ui,sans-serif;color:#f4f2ec;">
@@ -47,7 +46,7 @@ export function resultsLinkHtml(resultsUrl: string): string {
         Your results are saved.
       </div>
       <p style="color:#a9b0bc;font-size:15px;line-height:1.6;margin:18px 0 28px;">
-        Your read, your current-city fit, and your locked #1 match are waiting whenever
+        Your top match and full ranking are waiting whenever
         you're ready. This link is yours — it works on any device.
       </p>
       <a href="${resultsUrl}"
@@ -55,8 +54,9 @@ export function resultsLinkHtml(resultsUrl: string): string {
         Open my results
       </a>
       <p style="color:#6f7683;font-size:12px;margin-top:36px;">
-        You're receiving this because you entered your email on findyourplace.app.
+        Keep this private link safe.
       </p>
+      ${supportHtml}
     </div>
   </div>`;
 }

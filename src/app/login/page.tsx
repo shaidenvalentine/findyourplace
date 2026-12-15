@@ -1,36 +1,24 @@
+import { memberEmail } from "@/lib/server/member";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Recover } from "./Recover";
 
-export const metadata = { title: "Sign in" };
+export const metadata = { title: "My results", robots: { index: false } };
 
-/**
- * Auth shell. Wired to Supabase Auth (magic-link / Google) in a later pass — the
- * funnel intentionally does not require an account to take the quiz or see the free
- * read; accounts exist to save runs and return to results.
- */
-export default function LoginPage() {
+export default async function LoginPage({searchParams}:{searchParams:Promise<{return?:string}>}) {
+  const returning=(await searchParams).return==="1";
+  if (await memberEmail()) redirect(returning?"/dashboard?return=1":"/dashboard");
   return (
-    <main className="bg-aurora grid min-h-dvh place-items-center px-4">
+    <main className="world-view world-lake grid min-h-dvh place-items-center px-4">
       <div className="w-full max-w-sm">
         <Link href="/" className="mb-6 flex justify-center">
           <Logo />
         </Link>
         <div className="rounded-2xl glass p-6">
-          <h1 className="text-xl font-bold">Save your results</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Enter your email and we&apos;ll send a magic link.
-          </p>
-          <form className="mt-4 flex flex-col gap-3">
-            <Input type="email" placeholder="you@email.com" />
-            <Button type="button" variant="gradient" size="lg" disabled>
-              Send magic link
-            </Button>
-          </form>
-          <p className="mt-3 text-center text-xs text-muted-foreground">
-            Auth connects to Supabase once env keys are set.
-          </p>
+          <h1 className="text-xl font-bold">Sign in or get started</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Access your results, saved places and billing with a code sent to your email.</p>
+          <Recover returning={returning} />
         </div>
         <p className="mt-4 text-center text-sm text-muted-foreground">
           <Link href="/start" className="underline underline-offset-4">

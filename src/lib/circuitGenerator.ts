@@ -136,7 +136,7 @@ export function generateAnnualCircuit(locations: Location[], preferences: Onboar
       scores[month] = match.displayScore;
       monthlyScores.set(match.location.id, scores);
       const warnings = monthlyTradeoffs.get(match.location.id) ?? [];
-      warnings[month] = fitConstraints(match.location, preferences, seasonalLocations).map(failure =>
+      warnings[month] = fitConstraints(match.location, preferences).map(failure =>
         failure.reason.replace("Winter temperatures", "Seasonal temperatures").replace("Hot summers", "Seasonal heat")
       );
       monthlyTradeoffs.set(match.location.id, warnings);

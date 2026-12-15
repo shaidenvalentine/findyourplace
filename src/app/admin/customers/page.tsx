@@ -81,7 +81,11 @@ export default async function CustomersPage({
                             minute: "2-digit",
                           })}
                         </td>
-                        <td className="max-w-[220px] truncate px-4 py-2.5">{b.email ?? "—"}</td>
+                        <td className="max-w-[220px] truncate px-4 py-2.5">
+                          {b.email ?? "Unlinked order"}
+                          <div className="text-xs">{b.emailAccepted ? "Email accepted by sender" : "Email unconfirmed"}</div>
+                          <div className="text-xs">{b.displayedAt ? "Ranking displayed" : "No display recorded"}</div>
+                        </td>
                         <td className="max-w-[160px] truncate px-4 py-2.5 font-medium">{b.topMatch ?? "—"}</td>
                         <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-success">
                           {money(b.amountCents)}
@@ -91,7 +95,7 @@ export default async function CustomersPage({
                             {b.email ? (
                               <ResendResultsButton email={b.email} runId={b.runId} />
                             ) : (
-                              <span className="text-xs text-muted-foreground">no email captured</span>
+                              <span className="text-xs text-muted-foreground">no verified email</span>
                             )}
                             <Link
                               href={`/results/${b.runId}`}

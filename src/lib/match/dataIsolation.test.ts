@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LOCATIONS } from "@/data/locations";
-import { rankLocationsV2, fitCategories } from "./engine";
+import { rankLocationsV2, fitCategories, fitConstraints } from "./engine";
 import { resolvePlace } from "./resolve";
 import type { OnboardingData } from "@/types/onboarding";
 
@@ -8,6 +8,22 @@ const ranked = (profile: OnboardingData) => rankLocationsV2(LOCATIONS, profile)
   .map(r => ({ id: r.location.id, score: r.totalScore, display: r.displayScore }));
 
 describe("matching evidence boundaries", () => {
+  const requirements: OnboardingData = { mustHaves: ["safety", "beach", "affordable"], beachMountain: "mountains" };
+  const ratings = (value: number | null) => ({
+    ...LOCATIONS[0], safety_score: value, beach_access_score: value,
+    mountain_access_score: value, cost_of_living_score: value,
+  });
+  it.each([null, -1, 101, NaN, Infinity, -Infinity])("does not turn absent or invalid ratings into local conflicts (%s)", value => {
+    const place = ratings(value);
+    const data = [place, { ...ratings(0), id: "neighbor" }];
+    expect(fitConstraints(place, requirements)).toEqual([]);
+    expect(fitCategories(place, requirements, data)).toEqual(fitCategories(ratings(null), requirements, [ratings(null), data[1]]));
+    expect(fitCategories(place, requirements, data).every(c => Number.isFinite(c.score))).toBe(true);
+  });
+  it("retains all four conflicts for observed zero ratings", () => {
+    const place = ratings(0);
+    expect(fitConstraints(place, requirements)).toHaveLength(4);
+  });
   it("does not invent a loved-place character from an unrecognized name", () => {
     const profile = { budgetRange: "budget", preferredClimate: "tropical" };
     expect(ranked({ ...profile, lovedPlaces: ["Unlisted imaginary place xyz"] }))

@@ -8,6 +8,10 @@ export type FunnelEvent =
   | "checkout_start"
   | "purchase";
 
+export function isPrivatePage(pathname: string) {
+  return /^\/(results|login|dashboard|support|admin|portal)(\/|$)/.test(pathname);
+}
+
 /** Map our funnel events to Meta standard events for clean optimization + reporting. */
 export const META_STANDARD: Record<FunnelEvent, string> = {
   landing_view: "PageView",

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRun, isUnlocked, putRun } from "@/lib/server/runStore";
+import { getRun, getUnlock, putRun } from "@/lib/server/runStore";
 import { buildScoredRun } from "@/lib/buildRun";
 import { toFreeRun } from "@/lib/run";
 import { z } from "zod";
@@ -40,12 +40,14 @@ async function handleResult(runId: string, fallbackInputs?: OnboardingData) {
     return NextResponse.json({ error: "Run not found or expired" }, { status: 404 });
   }
 
-  const unlocked = await isUnlocked(runId);
+  const unlocked = await getUnlock(runId);
   const free = toFreeRun(run);
   if (!unlocked) return NextResponse.json({ free, unlocked: false });
+  if (!run.ranking?.length) return NextResponse.json({ error: "Incomplete result" }, { status: 503 });
   return NextResponse.json({
     free,
     unlocked: true,
+    amountCents: unlocked.amountCents,
     locked: { ranking: run.ranking, circuit: run.circuit },
   });
 }

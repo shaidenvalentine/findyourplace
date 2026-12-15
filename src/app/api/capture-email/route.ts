@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { sendEmail, resultsLinkHtml } from "@/lib/server/email";
 
 /**
  * Email gate capture — the nurture asset for the ~90% who don't buy on the spot.
@@ -8,8 +7,7 @@ import { sendEmail, resultsLinkHtml } from "@/lib/server/email";
  * 1. Persist to `email_captures` (service role; RLS has no client policies). The run_id
  *    FK is best-effort: if the referenced run row isn't in the DB (local dev without
  *    Supabase writes), we retry without it rather than lose the address.
- * 2. Fire-and-forget a "your results link" email via Resend when configured, so the
- *    runner can always find their way back to this run from any device.
+ * This unverified form never grants access or sends private links.
  *
  * Never blocks or fails the paywall flow beyond basic validation.
  */
@@ -37,16 +35,6 @@ export async function POST(req: NextRequest) {
       const retry = await db.from("email_captures").insert({ email, run_id: null, stage });
       if (retry.error) console.error("[capture-email] persist failed:", retry.error.message);
     }
-  }
-
-  // Best-effort results link (no await on the response path beyond this call's timeout).
-  if (runId) {
-    const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://findyourplace.app";
-    await sendEmail({
-      to: email,
-      subject: "Your results are saved — Find Your Place",
-      html: resultsLinkHtml(`${origin}/results/${runId}`),
-    });
   }
 
   return NextResponse.json({ ok: true });

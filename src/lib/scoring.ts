@@ -103,7 +103,7 @@ export function scoreLocations(locations: Location[], preferences: OnboardingDat
     categoryScores: r.categoryScores,
     reasons: generateReasons(r.location, r.categoryScores, preferences),
     tradeoffs: [...new Set([
-      ...fitConstraints(r.location, preferences, locations).map(f => f.reason),
+      ...fitConstraints(r.location, preferences).map(f => f.reason),
       ...generateTradeoffs(r.location, r.categoryScores, preferences),
     ])],
     rank: r.rank,

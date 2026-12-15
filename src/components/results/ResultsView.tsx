@@ -5,8 +5,8 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { track, logEvent } from "@/lib/analytics";
-import { PRICE_CENTS, CURRENCY } from "@/lib/pricing";
-import { loadRunLocal, type FreeRun, type RankedPlace } from "@/lib/run";
+import { CURRENCY } from "@/lib/pricing";
+import type { FreeRun, RankedPlace } from "@/lib/run";
 import type { AnnualCircuit } from "@/lib/circuitGenerator";
 import { PersonalityProfile } from "./PersonalityProfile";
 import { CategoryBars } from "./CategoryBars";
@@ -34,21 +34,17 @@ import { RelocationToolkit } from "@/components/affiliates/RelocationToolkit";
 
 type Locked = { ranking: RankedPlace[]; circuit: AnnualCircuit | null };
 
-export function ResultsView({ runId }: { runId: string }) {
+export function ResultsView({ runId, checkoutReturn }: { runId: string; checkoutReturn: boolean }) {
   const [free, setFree] = useState<FreeRun | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [locked, setLocked] = useState<Locked | null>(null);
   const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const [readFailed, setReadFailed] = useState(false);
+  const [amountCents, setAmountCents] = useState(0);
+  const pending = useRef<AbortController | null>(null);
   // True while we're back from checkout (?unlocked=1) but the server hasn't seen the
   // provider's webhook yet — renders the "finishing your unlock" state, not the paywall.
-  // Lazy init (false on the server) so SSR HTML is unaffected; at hydration only the
-  // loading spinner is rendered, so the differing value can't mismatch.
-  const [confirming, setConfirming] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("unlocked") === "1",
-  );
+  const [confirming, setConfirming] = useState(checkoutReturn);
   const [confirmationDelayed, setConfirmationDelayed] = useState(false);
   const purchaseFired = useRef(false);
   const viewFired = useRef(false);
@@ -67,8 +63,8 @@ export function ResultsView({ runId }: { runId: string }) {
     const fresh = new URLSearchParams(window.location.search).get("unlocked") === "1";
     if (!fresh) return;
     purchaseFired.current = true;
-    track("purchase", {
-      value: PRICE_CENTS / 100,
+    if (amountCents > 0) track("purchase", {
+      value: amountCents / 100,
       currency: CURRENCY.toUpperCase(),
       eventId: `purchase_${runId}`,
       runId,
@@ -82,70 +78,95 @@ export function ResultsView({ runId }: { runId: string }) {
     } catch {
       /* ignore */
     }
-  }, [unlocked, runId]);
+  }, [amountCents, unlocked, runId]);
 
   const refresh = useCallback(async () => {
-    // Instant paint from cache, then reconcile with the server (source of truth for the gate).
-    const cached = loadRunLocal(runId);
-    if (cached) setFree(cached);
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const timer = window.setTimeout(() => controller.abort(), 8000);
     try {
-      // POST with the client's cached inputs as a cold-lambda fallback so any server
-      // instance can rebuild the run deterministically. No more 404s on first try.
       const res = await fetch(`/api/result/${runId}`, {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inputs: cached?.inputs ?? null }),
+        method: "GET", cache: "no-store", signal: controller.signal,
       });
-      if (res.status === 404) {
-        // Fall back to the locally cached free surface (e.g. server restarted in dev).
-        const localRun = loadRunLocal(runId);
-        if (localRun) {
-          setFree(localRun);
-        } else {
-          setNotFound(true);
-        }
-        return;
-      }
+      if (!res.ok) throw new Error("Results unavailable");
       const data = await res.json();
-      // Guard: never let a malformed 200 (missing `free`) wipe a good cached view.
-      if (data?.free) setFree(data.free);
-      setUnlocked(Boolean(data?.unlocked));
-      setLocked(data?.locked ?? null);
+      if (pending.current !== controller) return;
+      if (data?.free?.runId !== runId || typeof data.unlocked !== "boolean" ||
+          (data.unlocked && !data.locked?.ranking?.length)) throw new Error("Incomplete results");
+      setReadFailed(false);
+      setFree(data.free);
+      setAmountCents(Number.isInteger(data.amountCents) ? data.amountCents : 0);
+      setLocked(data.unlocked ? data.locked : null);
+      setUnlocked(data.unlocked);
     } catch {
-      // Transient network/500 on the money page: keep whatever we already showed. Only
-      // surface the not-found screen if we have nothing at all to render.
-      if (!loadRunLocal(runId)) setNotFound(true);
+      if (pending.current === controller) setReadFailed(true);
     } finally {
-      setLoading(false);
+      window.clearTimeout(timer);
+      if (pending.current === controller) {
+        pending.current = null;
+        setLoading(false);
+      }
     }
   }, [runId]);
 
   useEffect(() => {
-    // Fetch-on-mount + revalidate; refresh() owns all state writes.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    refresh();
+    const initial = window.setTimeout(refresh, 0);
+    return () => {
+      window.clearTimeout(initial);
+      pending.current?.abort();
+      pending.current = null;
+    };
   }, [refresh]);
 
-  // Post-checkout redirect race: the unlock is written by the payment provider's
-  // WEBHOOK, which can land seconds after the buyer is redirected back with
-  // ?unlocked=1. A single fetch loses that race and re-shows the paywall to someone
-  // who just paid — so keep polling the server until the webhook lands (~2 min cap,
-  // then fall back to the paywall).
   useEffect(() => {
     if (!confirming || unlocked) return;
-    let tries = 0;
-    const id = setInterval(() => {
-      if (++tries > 40) {
-        clearInterval(id);
-        setConfirming(false);
-        setConfirmationDelayed(true);
-      } else {
-        refresh();
-      }
-    }, 3000);
-    return () => clearInterval(id);
+    const poll = window.setInterval(() => {
+      if (!pending.current) void refresh();
+    }, 2500);
+    const end = window.setTimeout(() => {
+      setConfirmationDelayed(true);
+      setConfirming(false);
+    }, 15000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearTimeout(end);
+    };
   }, [confirming, unlocked, refresh]);
+
+  const retry = () => {
+    if (confirmationDelayed) {
+      setConfirmationDelayed(false);
+      setConfirming(true);
+    }
+    setLoading(true);
+    void refresh();
+  };
+  const waiting = !unlocked && (confirming || confirmationDelayed);
+  if (waiting || readFailed) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 px-6 text-center">
+        <Logo />
+        <div role="status" className="rounded-3xl border border-border bg-card p-7">
+          {confirming && <Loader2 className="mx-auto mb-4 size-6 animate-spin text-accent" />}
+          <h1 className="text-2xl font-medium tracking-tight">
+            {confirming ? "Checking your checkout" : waiting ? "Your unlock is delayed" : "We couldn’t load your results"}
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            {waiting ? "We haven’t confirmed access yet. Please don’t check out again. Keep your receipt and this private link."
+              : "Please retry this link. If you’ve already checked out, don’t pay again."}
+          </p>
+          {!confirming && <>
+            <Button className="mt-5 w-full" disabled={loading} onClick={retry}>
+              {loading ? "Checking…" : "Check again"}
+            </Button>
+            <Link className="block mt-4 text-accent underline" href="/login">Find results by email</Link>
+            <p className="mt-4 text-sm text-muted-foreground">Still stuck? <Link className="text-accent underline" href="/support">Email support</Link> with your order number. Keep your results link private.</p>
+          </>}
+        </div>
+      </main>
+    );
+  }
 
   if (loading && !free) {
     return (
@@ -155,7 +176,7 @@ export function ResultsView({ runId }: { runId: string }) {
     );
   }
 
-  if (notFound || !free) {
+  if (!free) {
     return (
       <div className="grid min-h-dvh place-items-center px-4 text-center">
         <div>
@@ -176,11 +197,13 @@ export function ResultsView({ runId }: { runId: string }) {
   const assessedLabels = assessedFitLabels(free.inputs);
 
   return (
-    <main className="mx-auto w-full max-w-xl px-4 pb-20">
+    <main className="world-view world-alpine mx-auto w-full max-w-xl px-4 pb-20">
       <header className="flex h-14 items-center justify-between">
         <Link href="/" aria-label="Find Your Place — home">
           <Logo withWordmark={false} />
         </Link>
+        <Link className="ml-auto mr-3 text-sm" href="/support">Email support</Link>
+        <Link className="text-sm" href="/dashboard">Account</Link>
         <Button asChild variant="ghost" size="sm">
           <Link href="/start">
             <ArrowLeft className="size-4" /> Redo
@@ -196,6 +219,25 @@ export function ResultsView({ runId }: { runId: string }) {
       </p>
 
       <div className="mt-5 flex flex-col gap-5">
+        {unlocked && locked ? (
+          <>
+            <Button asChild variant="outline">
+              <a href={`/api/result/${runId}/download`} download>Download my results (.txt)</a>
+            </Button>
+            <PaidReveal runId={runId} ranking={locked.ranking} circuit={locked.circuit} />
+          </>
+        ) : (
+          <LockedTopMatch
+              preview={free.topTease.preview}
+              score={free.topTease.score}
+              continent={free.topTease.continent}
+              region={free.topTease.region}
+              confidence={free.confidence}
+              currentScore={hasCurrentCity ? free.lifeChange.currentScore : undefined}
+              fitDelta={hasCurrentCity ? free.lifeChange.overallDelta : undefined}
+              annualTaxSavings={free.taxComparison?.annualSavings ?? null}
+            />
+        )}
         <PersonalityProfile read={free.personality} />
         <CategoryBars items={free.categoryAverages.map(c => ({ ...c, assessed: assessedLabels.has(c.label) }))} title="Your category fit (top matches)" />
         {hasCurrentCity && <>
@@ -205,57 +247,19 @@ export function ResultsView({ runId }: { runId: string }) {
         <TaxProfile free={free} onRefined={setFree} />
 
         {unlocked && locked ? (
-          <>
-            <PaidReveal ranking={locked.ranking} circuit={locked.circuit} />
-            <RelocationToolkit run={free} />
-            <div className="rounded-2xl glass p-5">
-              <p className="mb-3 text-center text-sm font-medium">Show the world where you belong.</p>
-              {hasCurrentCity && <ShareSlides free={free} variant="reveal" />}
-            </div>
-          </>
+          <RelocationToolkit run={free} />
         ) : (
           <>
-            {/* Raise confidence FIRST, so the peak reveal shows the sharpest number. */}
             <DeepenMatch free={free} onRefined={setFree} />
-            {/* The peak — uninterrupted, then straight to the gate. Nothing between. */}
-            <LockedTopMatch
-              score={free.topTease.score}
-              continent={free.topTease.continent}
-              region={free.topTease.region}
-              confidence={free.confidence}
-              currentScore={hasCurrentCity ? free.lifeChange.currentScore : undefined}
-              fitDelta={hasCurrentCity ? free.lifeChange.overallDelta : undefined}
-              annualTaxSavings={free.taxComparison?.annualSavings ?? null}
-            />
-            {confirming ? (
-              /* Just returned from checkout — don't flash the paywall at a buyer while
-                 the webhook is still in flight. */
-              <div className="rounded-2xl border border-border bg-card p-6 text-center">
-                <Loader2 className="mx-auto size-5 animate-spin text-primary" />
-                <p className="mt-3 text-sm font-medium">Finishing your unlock…</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Confirming your checkout — this usually takes a few seconds. Keep this page open.
-                </p>
-              </div>
-            ) : confirmationDelayed ? (
-              <div className="rounded-2xl border border-border bg-card p-6 text-center">
-                <p className="font-medium">Your payment confirmation is taking longer than expected.</p>
-                <p className="mt-2 text-sm text-muted-foreground">If you completed payment, please don’t pay again. Keep your receipt and this result link.</p>
-                <Button className="mt-4" onClick={() => { setConfirmationDelayed(false); setConfirming(true); void refresh(); }}>Check my payment again</Button>
-              </div>
-            ) : (
+
+            <div id="unlock-offer" className="scroll-mt-6" tabIndex={-1}>
               <Paywall runId={runId} onUnlocked={refresh} />
-            )}
-            {/* Share lives AFTER the offer decision — never between tension and gate. */}
-            <div className="rounded-2xl glass p-5">
-              <p className="mb-1 text-center text-sm font-medium">Pull your friends in</p>
-              <p className="mb-3 text-center text-xs text-muted-foreground">
-                Share your slides — your archetype, your gap, and the mystery of where you belong.
-              </p>
-              {hasCurrentCity && <ShareSlides free={free} variant="teaser" />}
             </div>
           </>
         )}
+      </div>
+      <div className="relative left-1/2 mt-6 w-[min(56rem,calc(100vw-2rem))] -translate-x-1/2">
+        <ShareSlides runId={runId} variant={unlocked && locked ? "reveal" : "teaser"} />
       </div>
     </main>
   );

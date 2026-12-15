@@ -95,25 +95,25 @@ export async function getRun(runId: string): Promise<ScoredRun | undefined> {
   return mem.runs.get(runId);
 }
 
-export async function isUnlocked(runId: string): Promise<boolean> {
-  if (!runId) return false;
+export async function getUnlock(runId: string): Promise<{ amountCents: number | null } | null> {
+  if (!runId) return null;
 
   const db = getSupabaseAdmin();
   if (db) {
     const { data, error } = await db
       .from("unlocked_results")
-      .select("run_id")
+      .select("run_id, amount_cents")
       .eq("run_id", runId)
       .maybeSingle();
     if (error) throw new Error("Unable to verify persisted unlock");
-    if (data) {
-      mem.unlocked.add(runId);
-      return true;
-    }
-    return false;
+    return data ? { amountCents: data.amount_cents ?? null } : null;
   }
 
-  return mem.unlocked.has(runId);
+  return mem.unlocked.has(runId) ? { amountCents: null } : null;
+}
+
+export async function isUnlocked(runId: string): Promise<boolean> {
+  return Boolean(await getUnlock(runId));
 }
 
 /**

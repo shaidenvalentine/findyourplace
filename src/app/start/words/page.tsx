@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { loadDraft } from "@/lib/draft";
 import { useScoreSubmit } from "@/lib/useScoreSubmit";
+import { MatchJourney } from "@/components/entry/MatchJourney";
 import { EditableReadback } from "@/components/entry/EditableReadback";
 import type { OnboardingData } from "@/types/onboarding";
 import { ArrowRight, Loader2, PenLine } from "lucide-react";
@@ -31,7 +32,7 @@ export default function WordsPage() {
   const [reading, setReading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [inputs, setInputs] = useState<OnboardingData>({});
-  const { submit, submitting, error } = useScoreSubmit();
+  const { submit, submitting, error, transition } = useScoreSubmit();
 
   async function read() {
     setReading(true);
@@ -54,8 +55,10 @@ export default function WordsPage() {
     }
   }
 
+  if (submitting) return <MatchJourney {...transition} />;
+
   return (
-    <main className="flex min-h-dvh flex-col">
+    <main className="world-view world-lake flex min-h-dvh flex-col">
       <header className="mx-auto flex h-14 w-full max-w-xl items-center justify-between px-4">
         <Link href="/start" aria-label="Find Your Place">
           <Logo withWordmark={false} />

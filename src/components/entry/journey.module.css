@@ -1,0 +1,58 @@
+.stage {
+  min-height: 100svh;
+  padding: 28px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2.6svh, 26px);
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 42%, hsl(187 50% 16%), hsl(210 39% 7%) 68%);
+}
+.globe { width: min(94vw, 49svh, 470px); height: auto; }
+.caption {
+  margin: 12px auto 0;
+  max-width: 34ch;
+  min-height: 3em;
+  color: hsl(182 15% 76%);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: balance;
+  animation: rise .55s ease-out both;
+}
+.track {
+  width: min(68vw, 260px);
+  height: 2px;
+  background: hsl(var(--foreground) / .12);
+  border-radius: 3px;
+}
+.track span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, hsl(184 63% 39%), hsl(165 91% 80%));
+  box-shadow: 0 0 12px hsl(var(--accent) / .7);
+  transform-origin: left;
+  animation: sweep linear forwards;
+}
+.skip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  color: hsl(var(--accent));
+  cursor: pointer;
+  animation: rise .45s ease-out both;
+}
+.skip:hover { color: hsl(var(--foreground)); }
+@keyframes rise { from { opacity: 0; transform: translateY(5px); } }
+@keyframes sweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .stage * { animation: none; }
+}
+@media (max-height: 480px) {
+  .stage { padding: 10px; gap: 6px; }
+  .globe { width: 32svh; }
+  .caption { margin-top: 5px; max-width: 54ch; }
+}

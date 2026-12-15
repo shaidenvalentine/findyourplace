@@ -36,7 +36,7 @@ export function integrationStatuses(): IntegrationStatus[] {
       detail: supabase
         ? "Runs, unlocks, emails and analytics persist durably and are shared across instances."
         : "Not configured — runs and paid-unlock state live only in memory per instance, so a webhook unlock on one server is invisible to the results page on another. Paid customers stay locked out.",
-      fix: supabase ? undefined : "Create the project, run migrations 0001–0004, set the 3 SUPABASE env vars, redeploy.",
+      fix: supabase ? undefined : "Create the project, apply all migrations including result delivery, set the 3 SUPABASE env vars, redeploy.",
     },
     {
       key: "payments",
@@ -45,7 +45,7 @@ export function integrationStatuses(): IntegrationStatus[] {
       critical: true,
       detail:
         provider === "lemonsqueezy"
-          ? "Live on Lemon Squeezy — hosted checkout + signature-verified webhook unlock."
+          ? "Lemon Squeezy credentials present. Confirm HTTP 200 delivery at https://www.findyourplace.app/api/lemonsqueezy/webhook and verify the saved result."
           : provider === "stripe"
             ? "Live on Stripe."
             : "No payment rail live — the funnel falls back to a free dev-unlock. Nobody is charged.",
@@ -54,12 +54,12 @@ export function integrationStatuses(): IntegrationStatus[] {
     {
       key: "email",
       name: "Resend (transactional email)",
-      configured: isEmailConfigured(),
-      critical: false,
-      detail: isEmailConfigured()
-        ? "Buyers and leads get their results link, so they can always return to a run."
-        : "Not configured — the 'your results are saved' recovery email won't send, and admin resend won't work.",
-      fix: isEmailConfigured() ? undefined : "Set RESEND_API_KEY and verify a sending domain; optionally EMAIL_FROM.",
+      configured: isEmailConfigured() && has("SESSION_SECRET"),
+      critical: true,
+      detail: isEmailConfigured() && has("SESSION_SECRET")
+        ? "Sender credentials present. Verify report delivery and email recovery with a test order."
+        : "Production checkout is paused until email delivery and recovery are configured.",
+      fix: isEmailConfigured() && has("SESSION_SECRET") ? undefined : "Set RESEND_API_KEY and SESSION_SECRET and verify the sending domain.",
     },
     {
       key: "meta",

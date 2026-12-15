@@ -10,13 +10,19 @@ import type { OnboardingData } from "@/types/onboarding";
  *
  *  1. Ranks are contiguous 1..N.
  *  2. Each displayed score equals that city's own fit, independent of list position.
- *  3. Every displayed score lives in the display band [28, 99].
+ *  3. Every displayed score lives in the display band [0, 100].
  *  4. The current-city composite is the weighted average of its six displayed
  *     dimension tiles (the tiles partition all 10 categories with the user's own
  *     weights and share the affine display transform) — so, absent an explicit
  *     deal-breaker penalty, the ring provably sits inside the tiles' span.
  *  5. Scoring is a pure function: same inputs, same outputs.
  */
+
+import { displayFit } from "./engine";
+it("preserves fit without inflating or compressing high scores", () => {
+  for (let score = 0; score <= 100; score++) expect(displayFit(score)).toBe(score);
+  expect(displayFit(81.6)).toBe(82);
+});
 
 // Deterministic PRNG (mulberry32) — the sweep must never flake.
 function mulberry32(seed: number) {
@@ -86,8 +92,8 @@ describe("engine invariants (seeded profile sweep)", () => {
       expect(results.length).toBe(LOCATIONS.length);
       results.forEach((r, i) => expect(r.rank).toBe(i + 1));
       for (let i = 0; i < results.length; i++) {
-        expect(results[i].totalScore).toBeGreaterThanOrEqual(28);
-        expect(results[i].totalScore).toBeLessThanOrEqual(99);
+        expect(results[i].totalScore).toBeGreaterThanOrEqual(0);
+        expect(results[i].totalScore).toBeLessThanOrEqual(100);
         expect(results[i].totalScore).toBe(scoreCurrentCity(results[i].location.name, LOCATIONS, p).score);
         if (i > 0) expect(results[i - 1].totalScore).toBeGreaterThanOrEqual(results[i].totalScore);
       }
@@ -100,8 +106,8 @@ describe("engine invariants (seeded profile sweep)", () => {
       const tiles = fit.categoryScores.map((c) => c.score);
       expect(tiles.length).toBe(6);
       for (const t of tiles) {
-        expect(t).toBeGreaterThanOrEqual(28);
-        expect(t).toBeLessThanOrEqual(99);
+        expect(t).toBeGreaterThanOrEqual(0);
+        expect(t).toBeLessThanOrEqual(100);
       }
       // The ring is the weighted average of the tiles: never above the best tile, and
       // never below the worst unless an explicit deal-breaker penalty applies (±1 rounding).

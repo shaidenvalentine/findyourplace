@@ -1,3 +1,4 @@
+import { CreativeLinks } from "@/components/admin/CreativeLinks";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { isAdmin } from "@/lib/admin/session";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 const WINDOWS = [7, 30, 90] as const;
 
 function money(cents: number): string {
-  return `$${(cents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+  return `$${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export default async function AnalyticsPage({
@@ -26,6 +27,7 @@ export default async function AnalyticsPage({
   const days = WINDOWS.includes(Number(sp.days) as (typeof WINDOWS)[number]) ? Number(sp.days) : 30;
   const data = await getAnalyticsStore().overview(days);
 
+  const maxReach = Math.max(1, ...data.funnel.map(f => f.sessions));
   const starts = data.funnel.find((f) => f.name === "quiz_start")?.sessions ?? 0;
   const topPlaceMax = data.topPlaces[0]?.count ?? 1;
   const stepMax = data.quizSteps[0]?.sessions ?? 1;
@@ -78,20 +80,46 @@ export default async function AnalyticsPage({
           />
         </div>
 
+        <Card className="mt-5">
+          <CardHeader><CardTitle>Instagram creative tests</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">Give each post a different link. Keep the same number if you later run it as an ad, with utm_medium=paid_social.</p>
+            <CreativeLinks />
+            {data.campaigns.creatives.length === 0 ? <p>No tagged creative visits in this window.</p> :
+              <div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-right text-sm">
+                <thead><tr>{["Creative","Browsers","Completed","Checkout","Paid unlocks","Displayed","Gross","Gross / browser"].map(h =>
+                  <th key={h} className="p-2 first:text-left">{h}</th>)}</tr></thead>
+                <tbody>{data.campaigns.creatives.map(row => <tr key={row.source} className="border-t border-border">
+                  <td className="p-2 text-left">{row.source}</td>
+                  {[row.visitors,row.completions,row.checkouts,row.paid,row.displayed,money(row.grossCents),row.visitors ? money(row.grossCents/row.visitors) : "—"].map((v,i) =>
+                    <td key={i} className="p-2 tabular-nums">{v}</td>)}
+                </tr>)}</tbody>
+              </table></div>}
+            <p className="text-xs text-muted-foreground">Paid unlocks use positive ledger amounts matched to one checkout source in this window. {data.campaigns.unattributed} unassigned. Displayed means an unlocked report was visible in a browser. Gross amounts may include taxes. Check refunds, test orders and result delivery before choosing a creative.</p>
+          </CardContent>
+        </Card>
+        <Card className="mt-5">
+          <CardHeader><CardTitle>Planner and membership interest</CardTitle></CardHeader>
+          <CardContent>
+            <p className="text-sm">Edited {data.campaigns.planner.edits} · Saved {data.campaigns.planner.saves} · Restored {data.campaigns.planner.restores}</p>
+            <p className="mt-2 text-sm">Offer seen {data.campaigns.planner.views} · Interested {data.campaigns.planner.yes} · Declined {data.campaigns.planner.no}</p>
+            <p className="mt-2 text-xs text-muted-foreground">Distinct browsers per action. Only the latest feedback counts. A restore can be a reload. The survey has no paid subscribers.</p>
+          </CardContent>
+        </Card>
+
         {/* Funnel */}
         <Card className="mt-5">
           <CardHeader>
             <CardTitle className="text-base">Funnel</CardTitle>
+            <p className="text-xs text-muted-foreground">Bars show independent reach. Percentages count browsers that did both steps in order within this window. Unmatched orders still count toward revenue.</p>
           </CardHeader>
           <CardContent>
             {starts === 0 && data.funnel.every((f) => f.sessions === 0) ? (
               <Empty />
             ) : (
               <div className="flex flex-col gap-2.5">
-                {data.funnel.map((f, i) => {
-                  const prev = i > 0 ? data.funnel[i - 1].sessions : f.sessions;
-                  const width = starts > 0 ? Math.max((f.sessions / Math.max(starts, 1)) * 100, f.sessions > 0 ? 3 : 0) : 0;
-                  const stepPct = i === 0 ? 100 : prev > 0 ? Math.round((f.sessions / prev) * 100) : 0;
+                {data.funnel.map((f) => {
+                  const width = Math.max((f.sessions / maxReach) * 100, f.sessions > 0 ? 3 : 0);
                   return (
                     <div key={f.name} className="grid grid-cols-12 items-center gap-3">
                       <span className="col-span-4 truncate text-sm sm:col-span-3">{f.label}</span>
@@ -107,7 +135,7 @@ export default async function AnalyticsPage({
                       </div>
                       <span className="col-span-2 text-right text-sm tabular-nums">
                         {width <= 12 ? f.sessions.toLocaleString() : ""}
-                        <span className="ml-1 text-xs text-muted-foreground">{i > 0 ? `${stepPct}%` : ""}</span>
+                        <span className="ml-1 text-xs text-muted-foreground">{f.fromPrevious == null ? "" : `${f.fromPrevious}%`}</span>
                       </span>
                     </div>
                   );

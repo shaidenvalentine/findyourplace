@@ -41,7 +41,7 @@ export async function revenueSummary(): Promise<RevenueSummary> {
   const now = Date.now();
   const startToday = new Date(new Date().toISOString().slice(0, 10)).getTime();
   const [{ data: unlocks }, { count: runsTotal }, { count: runs30 }, { count: leadsTotal }] = await Promise.all([
-    db.from("unlocked_results").select("amount_cents, unlocked_at").limit(100_000),
+    db.from("unlocked_results").select("amount_cents, unlocked_at").gt("amount_cents", 0).limit(100_000),
     db.from("onboarding_runs").select("id", { count: "exact", head: true }),
     db.from("onboarding_runs").select("id", { count: "exact", head: true }).gte("created_at", new Date(now - 30 * DAY).toISOString()),
     db.from("email_captures").select("id", { count: "exact", head: true }),
@@ -77,6 +77,8 @@ export type Buyer = {
   amountCents: number | null;
   topMatch: string | null;
   unlockedAt: string;
+  displayedAt: string | null;
+  emailAccepted: boolean;
 };
 
 export async function listBuyers(limit = 100): Promise<Buyer[]> {
@@ -84,7 +86,7 @@ export async function listBuyers(limit = 100): Promise<Buyer[]> {
   if (!db) return [];
   const { data: unlocks } = await db
     .from("unlocked_results")
-    .select("run_id, amount_cents, unlocked_at")
+    .select("run_id, amount_cents, unlocked_at, first_displayed_at").gt("amount_cents", 0)
     .order("unlocked_at", { ascending: false })
     .limit(limit);
   if (!unlocks || unlocks.length === 0) return [];
@@ -92,7 +94,7 @@ export async function listBuyers(limit = 100): Promise<Buyer[]> {
   const ids = unlocks.map((u) => u.run_id as string);
   const [{ data: runs }, { data: emails }] = await Promise.all([
     db.from("onboarding_runs").select("id, ranking_json").in("id", ids),
-    db.from("email_captures").select("run_id, email, created_at").in("run_id", ids),
+    db.from("result_delivery").select("run_id, email, accepted_at").in("run_id", ids),
   ]);
   const topById = new Map(
     (runs ?? []).map((r) => {
@@ -100,15 +102,13 @@ export async function listBuyers(limit = 100): Promise<Buyer[]> {
       return [r.id as string, top?.name ?? null];
     }),
   );
-  // Latest email captured for each run.
-  const emailById = new Map<string, string>();
-  for (const e of (emails ?? []).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))) {
-    if (e.run_id && e.email) emailById.set(e.run_id as string, e.email as string);
-  }
-
+  // Only use the payment provider’s buyer address.
+  const delivery = new Map((emails ?? []).map(e => [e.run_id, e]));
   return unlocks.map((u) => ({
     runId: u.run_id as string,
-    email: emailById.get(u.run_id as string) ?? null,
+    email: delivery.get(u.run_id)?.email ?? null,
+    emailAccepted: Boolean(delivery.get(u.run_id)?.accepted_at),
+    displayedAt: u.first_displayed_at ?? null,
     amountCents: (u.amount_cents as number | null) ?? null,
     topMatch: topById.get(u.run_id as string) ?? null,
     unlockedAt: u.unlocked_at as string,
@@ -130,7 +130,7 @@ export async function listLeads(limit = 500): Promise<Lead[]> {
   const runIds = caps.map((c) => c.run_id).filter(Boolean) as string[];
   const boughtRuns = new Set<string>();
   if (runIds.length) {
-    const { data: unlocks } = await db.from("unlocked_results").select("run_id").in("run_id", runIds);
+    const { data: unlocks } = await db.from("unlocked_results").select("run_id").gt("amount_cents", 0).in("run_id", runIds);
     for (const u of unlocks ?? []) boughtRuns.add(u.run_id as string);
   }
 
@@ -158,7 +158,7 @@ export async function activityFeed(limit = 20): Promise<ActivityItem[]> {
   const db = getSupabaseAdmin();
   if (!db) return [];
   const [{ data: unlocks }, { data: caps }, { data: runs }] = await Promise.all([
-    db.from("unlocked_results").select("run_id, amount_cents, unlocked_at").order("unlocked_at", { ascending: false }).limit(limit),
+    db.from("unlocked_results").select("run_id, amount_cents, unlocked_at").gt("amount_cents", 0).order("unlocked_at", { ascending: false }).limit(limit),
     db.from("email_captures").select("email, stage, created_at").order("created_at", { ascending: false }).limit(limit),
     db.from("onboarding_runs").select("source, current_city, created_at").order("created_at", { ascending: false }).limit(limit),
   ]);

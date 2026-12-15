@@ -3,6 +3,27 @@ import { normalizeProfileHeuristic } from "./profileNormalizer";
 
 describe("conservative heuristic preferences", () => {
   it.each([
+    "International airport access is essential.",
+    "My children go to an international school.",
+    "I work for an international company.",
+    "I avoid expat communities. I need international flights.",
+    "I like authentic food.",
+  ])("does not infer a social community from unrelated language: %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.communityVibes).toBeUndefined();
+  });
+  it.each([
+    ["I'd like to meet expats.", "expat"],
+    ["An international community matters to me.", "expat"],
+    ["I want to meet other digital nomads.", "digital-nomad"],
+    ["I value authentic local culture.", "local"],
+    ["I want to meet other founders.", "startup"],
+  ])("recognizes an explicit community preference: %s", (text, expected) => {
+    expect(normalizeProfileHeuristic(text, "").inputs.communityVibes).toEqual([expected]);
+  });
+  it("retains international airport priority independently of social preferences", () => {
+    expect(normalizeProfileHeuristic("International airport access is essential.", "").inputs.airportImportance).toBe("essential");
+  });
+  it.each([
     ["I avoid expensive or unsafe places.", ["expensive", "high-crime"]],
     ["We need to avoid high-crime areas and expensive cities.", ["high-crime", "expensive"]],
     ["Avoid unsafe and high crime destinations.", ["high-crime"]],
@@ -35,6 +56,21 @@ describe("conservative heuristic preferences", () => {
   it.each(["My budget is unlimited.", "I have an unlimited budget."])("retains explicit unlimited budgets: %s", text => {
     expect(normalizeProfileHeuristic(text, "").inputs.budgetRange).toBe("luxury");
   });
+  it("does not infer a spending limit or safety needs from exercise and employment", () => {
+    const { inputs } = normalizeProfileHeuristic("I stretch after yoga. I have a secure job.", "");
+    expect(inputs.budgetRange).toBeUndefined();
+    expect(inputs.riskTolerance).toBeUndefined();
+    expect(inputs.safetyPriority).toBeUndefined();
+    expect(inputs.wellnessImportance).toBe("high");
+  });
+
+  it("keeps explicit budget and neighborhood cues separate from risk tolerance", () => {
+    const { inputs } = normalizeProfileHeuristic("I need to stretch my budget. I want a secure neighborhood.", "");
+    expect(inputs.budgetRange).toBe("budget");
+    expect(inputs.safetyPriority).toBe("top-priority");
+    expect(inputs.riskTolerance).toBeUndefined();
+  });
+
   it("does not reverse a rejected unlimited budget", () => {
     expect(normalizeProfileHeuristic("I do not have an unlimited budget.", "").inputs.budgetRange).toBeUndefined();
   });
@@ -76,6 +112,11 @@ describe("conservative heuristic preferences", () => {
     ["I don't like nightlife or partying.", "noiseTolerance"],
     ["I do not want to live near the beach.", "beachMountain"],
     ["I dislike cold weather.", "preferredClimate"],
+    ["I’m avoiding cold winters.", "preferredClimate"],
+    ["I wouldn’t enjoy a tropical climate.", "preferredClimate"],
+    ["I won't live near the beach.", "beachMountain"],
+    ["I couldn't tolerate humid weather.", "preferredClimate"],
+    ["I didn't enjoy the mountains.", "beachMountain"],
     ["I want to avoid expensive luxury destinations.", "budgetRange"],
     ["I am a researcher who likes books.", "beachMountain"],
     ["I am proactive and interested in architecture.", "wellnessImportance"],
@@ -103,6 +144,16 @@ describe("profile tax sensitivity", () => {
     );
 
     expect(inputs.taxSensitivity).toBe("not-sensitive");
+    expect(inputs.preferredClimate).toBeUndefined();
+    expect(inputs.workStyle).toBe("remote");
+    expect(inputs.beachMountain).toBe("beach");
+    expect(inputs.noiseTolerance).toBe("low");
+  });
+
+  it("keeps rejected lists negative across commas", () => {
+    const { inputs } = normalizeProfileHeuristic("I dislike beaches, mountains, and nightlife. I want quiet, and avoid cold winters.", "");
+    expect(inputs.beachMountain).toBeUndefined();
+    expect(inputs.noiseTolerance).toBe("low");
     expect(inputs.preferredClimate).toBeUndefined();
   });
 
@@ -169,5 +220,33 @@ describe("multiple terrain preferences", () => {
   it("does not include rejected terrain in the combined choice", () => {
     expect(normalizeProfileHeuristic("I dislike beaches, but I love mountains.", "").inputs.beachMountain).toBe("mountains");
     expect(normalizeProfileHeuristic("I love beaches, but I dislike mountains.", "").inputs.beachMountain).toBe("beach");
+  });
+});
+
+describe("terrain comparisons in free text", () => {
+  it.each([
+    ["I prefer the mountains to the beach.", "mountains"],
+    ["We prefer beaches over mountains.", "beach"],
+    ["I would choose the coast over the mountains.", "beach"],
+    ["I love hiking, not surfing.", "mountains"],
+    ["I want the beach, not the mountains.", "beach"],
+    ["I prefer skiing rather than surfing.", "mountains"],
+    ["I enjoy surfing and skiing.", "either"],
+    ["I want a coastal town.", "beach"],
+    ["I love the ocean. I prefer the mountains over the beach.", "mountains"],
+  ])("uses the chosen terrain in %s", (text, expected) => {
+    const { inputs } = normalizeProfileHeuristic(text, "");
+    expect(inputs.beachMountain).toBe(expected);
+    expect(inputs.mustHaves).toBeUndefined();
+  });
+
+  it.each([
+    "I do not prefer mountains over beaches.",
+    "I do not want the beach, not even in summer.",
+    "I like surfing the web.",
+    "I work on coastal engineering.",
+    "I prefer hiking to surfing. I prefer surfing to hiking.",
+  ])("does not guess from conflicting or unrelated language in %s", text => {
+    expect(normalizeProfileHeuristic(text, "").inputs.beachMountain).toBeUndefined();
   });
 });

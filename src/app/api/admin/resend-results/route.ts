@@ -1,4 +1,6 @@
+import { supportText } from "@/lib/server/emailSupport";
 import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/admin/session";
 import { sendEmail, resultsLinkHtml, isEmailConfigured } from "@/lib/server/email";
 
@@ -25,10 +27,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Valid email + runId required" }, { status: 422 });
   }
 
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://findyourplace.app";
+  const db = getSupabaseAdmin();
+  if (!db) return NextResponse.json({ error: "Unavailable" }, { status: 503 });
+  const { data, error } = await db.from("result_delivery").select("email").eq("run_id", runId).single();
+  if (error || data?.email !== email) return NextResponse.json({ error: "Unverified buyer" }, { status: 403 });
+  const origin = "https://www.findyourplace.app";
   const ok = await sendEmail({
     to: email,
     subject: "Your results link — Find Your Place",
+    text: `Open your private ranking at ${origin}/results/${runId}` + supportText,
     html: resultsLinkHtml(`${origin}/results/${runId}`),
   });
   if (!ok) return NextResponse.json({ error: "Send failed — check Resend dashboard." }, { status: 502 });

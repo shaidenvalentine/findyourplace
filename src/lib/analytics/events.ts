@@ -14,6 +14,12 @@ export const ANALYTICS_EVENTS = [
   "paywall_view",
   "checkout_start",
   "purchase",
+  "planner_edit",
+  "planner_save",
+  "planner_restore",
+  "membership_view",
+  "membership_yes",
+  "membership_no",
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];

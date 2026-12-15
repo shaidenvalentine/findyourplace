@@ -9,6 +9,7 @@ import { OptionButton } from "@/components/entry/OptionButton";
 import { QUIZ } from "@/lib/quiz";
 import { loadDraft, loadQuizProgress, saveQuizProgress } from "@/lib/draft";
 import { useScoreSubmit } from "@/lib/useScoreSubmit";
+import { MatchJourney } from "@/components/entry/MatchJourney";
 import { trackStep } from "@/lib/analytics";
 import type { OnboardingData } from "@/types/onboarding";
 import { ArrowLeft, ArrowRight, Loader2, Sparkles } from "lucide-react";
@@ -16,7 +17,7 @@ import { ArrowLeft, ArrowRight, Loader2, Sparkles } from "lucide-react";
 export default function QuizPage() {
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
-  const { submit, submitting, error } = useScoreSubmit();
+  const { submit, submitting, error, transition } = useScoreSubmit();
   const hydrated = useRef(false);
 
   // Rehydrate in-progress answers so a refresh / app-switch never wipes the quiz. We sync
@@ -100,8 +101,10 @@ export default function QuizPage() {
     submit(inputs, "quiz");
   }
 
+  if (submitting) return <MatchJourney {...transition} />;
+
   return (
-    <main className="flex min-h-dvh flex-col">
+    <main className="world-view world-alpine flex min-h-dvh flex-col">
       <header className="mx-auto flex h-14 w-full max-w-xl items-center gap-3 px-4">
         <Link href="/" aria-label="Find Your Place — home">
           <Logo withWordmark={false} />

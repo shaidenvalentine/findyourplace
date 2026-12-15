@@ -25,7 +25,7 @@ export default function PlacesIndex() {
   const extras = [...byContinent.keys()].filter((c) => !CONTINENT_ORDER.includes(c));
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-20">
+    <main className="world-view world-city mx-auto w-full max-w-5xl px-4 pb-20">
       <header className="flex h-14 items-center justify-between">
         <Link href="/">
           <Logo />

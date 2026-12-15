@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAnalyticsStore } from "@/lib/analytics/store";
+import { safeSource } from "@/lib/analytics/acquisition";
 import { isAnalyticsEvent } from "@/lib/analytics/events";
 
 /**
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
       runId: body.runId ?? null,
       stepKey: typeof body.stepKey === "string" ? body.stepKey.slice(0, 64) : null,
       stepIndex: typeof body.stepIndex === "number" ? body.stepIndex : null,
-      source: typeof body.source === "string" ? body.source.slice(0, 32) : null,
+      source: safeSource(body.source),
       sessionId: typeof body.sessionId === "string" ? body.sessionId.slice(0, 64) : null,
       path: typeof body.path === "string" ? body.path.slice(0, 128) : null,
     });

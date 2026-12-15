@@ -18,7 +18,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function ResultsPage({ params }: { params: Promise<{ runId: string }> }) {
+export default async function ResultsPage({ params, searchParams }: { params: Promise<{ runId: string }>; searchParams: Promise<{ unlocked?: string }> }) {
   const { runId } = await params;
-  return <ResultsView runId={runId} />;
+  return <ResultsView key={runId} runId={runId} checkoutReturn={(await searchParams).unlocked === "1"} />;
 }

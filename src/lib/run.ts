@@ -34,6 +34,14 @@ export interface ScoredRun {
     score: number;
     continent: string;
     region: string | null;
+    preview?: {
+      monthlyBudget: number | null;
+      winter: number | null;
+      summer: number | null;
+      strengths: string[];
+      tradeoffs: string[];
+      dimensions: { label: string; score: number }[];
+    };
   };
   /** Full ranking — gated. The results page only sends this to unlocked clients. */
   ranking: RankedPlace[];

@@ -20,7 +20,7 @@ it("keeps quiz and AI results numerically identical for identical confirmed pref
 it("identifies newly scored results while keeping paid data off the free surface", () => {
   const run = buildScoredRun({ runId: "synthetic-run", createdAt: 1, source: "quiz", inputs: { lifestyleMode: "nomadic", preferredClimate: "cold" } });
   const free = JSON.parse(JSON.stringify(toFreeRun(run)));
-  expect(free.scoringVersion).toBe("2026-11-02.1");
+  expect(free.scoringVersion).toBe("2026-12-14.1");
   expect(free).not.toHaveProperty("ranking");
   expect(free).not.toHaveProperty("circuit");
 });

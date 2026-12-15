@@ -1,38 +1,93 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Compass } from "lucide-react";
+import { AccountAction, CheckMembership } from "@/components/places/AccountAction";
+import { PlacePhoto } from "@/components/places/PlacePhoto";
+import { memberEmail } from "@/lib/server/member";
+import { accessible,config,offerOpen,subscriptions } from "@/lib/server/membership";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { monthlyPlan } from "@/lib/plus";
+import { parsePlan, priorities, seasons } from "@/lib/planner";
+import { LOCATIONS } from "@/data/locations";
 
-export const metadata = { title: "Your runs" };
+export const metadata={title:"Your account",robots:{index:false}};
+const money=(v:number)=>"$"+v.toLocaleString("en-US");
+const date=(s:string)=>new Date(s).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+const temp=(n:number|null|undefined)=>n==null?"Unknown":n+"°C";
 
-/**
- * Dashboard shell — lists a signed-in user's past runs (from Supabase `onboarding_runs`,
- * RLS owner-scoped) once auth + persistence land. Empty state for now.
- */
-export default function DashboardPage() {
-  return (
-    <main className="mx-auto w-full max-w-xl px-4">
-      <header className="flex h-14 items-center justify-between">
-        <Link href="/">
-          <Logo />
-        </Link>
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/login">Sign in</Link>
-        </Button>
+export default async function Dashboard({searchParams}:{searchParams:Promise<{return?:string}>}){
+  const returning=(await searchParams).return==="1";
+  const email=await memberEmail();
+  if(!email)redirect(returning?"/login?return=1":"/login");
+  const db=getSupabaseAdmin()!;
+  const c=config();
+  const [reports,save,subs]=await Promise.all([
+    db.from("result_delivery").select("run_id,created_at").eq("email",email).order("created_at",{ascending:false}),
+    db.from("member_plans").select("plan,baseline,saved_at").eq("email",email).maybeSingle(),
+    c?subscriptions(email,c).catch(()=>null):[],
+  ]);
+  const active=subs?.some(s=>accessible(s));
+  const current=subs?.filter(s=>s.status!=="expired");
+  const plan=parsePlan(save.data?.plan,new Set(LOCATIONS.map(p=>p.id)));
+  const info=active && plan ? monthlyPlan(LOCATIONS,plan,save.data?.baseline??{}) : null;
+  const month=new Date().toLocaleDateString("en-US",{month:"long",timeZone:"UTC"});
+  return <main className="world-view world-alpine min-h-dvh">
+    <div className="mx-auto max-w-5xl space-y-7 px-4 pb-20">
+      <header className="flex min-h-16 flex-wrap items-center justify-between gap-2">
+        <Link href="/"><Logo/></Link><AccountAction kind="logout" title="Sign out"/>
       </header>
-      <h1 className="mt-2 text-2xl font-bold tracking-tight">Your runs</h1>
-      <Card className="mt-5">
-        <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-          <span className="grid size-12 place-items-center rounded-xl bg-primary/15 text-primary">
-            <Compass className="size-6" />
-          </span>
-          <p className="text-sm text-muted-foreground">No runs yet. Find your place to get started.</p>
-          <Button asChild variant="gradient">
-            <Link href="/start">Take the quiz</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </main>
-  );
+      <div><p className="mb-2 text-xs uppercase tracking-[.16em] text-teal-200">{active?"Find Your Place Plus":"Your account"}{c?.sandbox?" · Test mode":""}</p>
+        <h1 className="text-4xl font-light tracking-tight sm:text-5xl">Your places</h1>
+        <p className="mt-3 break-all text-sm text-white/75">{email}</p>
+        <nav className="mt-4 flex flex-wrap gap-5 text-sm text-teal-100 underline underline-offset-4"><Link href="/planner">Planner</Link><a href="#billing">Membership &amp; billing</a><Link href="/support">Email support</Link></nav>
+      </div>
+      {returning && !active && <CheckMembership/>}
+      {save.error ? <p>We couldn’t load your saved places. Please refresh.</p> : info && plan ?
+        <><section className="glass rounded-3xl p-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl">Your cost watch</h2><Link className="underline" href="/planner">Edit shortlist</Link></div>
+          <p className="mt-2 text-sm text-white/70">{money(plan.ceiling)} monthly limit · {priorities[plan.priority]} · {seasons[plan.season]}</p>
+          <ul className="mt-4 divide-y divide-white/15">{info.shortlist.map(({place,change,balance,temperature})=>
+            <li className="flex flex-wrap items-center justify-between gap-3 py-4" key={place.id}>
+              <Link href={"/places/"+place.id} className="flex items-center gap-3"><div className="relative size-14 overflow-hidden rounded-xl"><PlacePhoto location={place} className="absolute inset-0 size-full object-cover" decorative/></div>
+                <span>{place.name}<span className="block text-sm text-white/65">{temp(temperature)} · {balance==null?"Cost unknown":balance===0?"At limit":money(Math.abs(balance))+(balance>0?" under":" over")}</span></span></Link>
+              <span className="text-right">{place.monthly_budget_usd?money(place.monthly_budget_usd):"—"}<span className="block text-sm text-teal-100">{change==null?"No comparison":change===0?"Unchanged":money(Math.abs(change))+(change>0?" increase":" decrease")}</span></span>
+            </li>)}</ul>
+          <p className="mt-3 text-xs leading-relaxed text-white/65">Compares our USD estimates with your saved list from {date(save.data!.saved_at)}. Updates appear here when we revise our data. Prices are estimates, and local listings may differ.</p>
+        </section>
+        <section><h2 className="text-2xl">{month} ideas for you</h2>
+          <p className="my-3 text-sm text-white/75">Each month we rotate through up to nine alternatives within your budget, ranked by {priorities[plan.priority].toLowerCase()}. Temperatures are seasonal averages.</p>
+          {!info.picks.length && <p>No other places fit this limit. <Link className="underline" href="/planner">Adjust budget</Link></p>}
+          <div className="grid gap-4 sm:grid-cols-3">{info.picks.map(({place,temperature,opposite,metric})=>
+            <Link key={place.id} href={"/places/"+place.id} className="glass overflow-hidden rounded-2xl">
+              <div className="relative h-36 bg-teal-900"><PlacePhoto location={place} className="absolute inset-0 size-full object-cover" rounded="" scrim decorative/>
+                <h3 className="absolute bottom-3 left-4 text-xl drop-shadow">{place.name} ↗</h3></div>
+              <div className="space-y-1 p-4 text-sm"><p>{money(place.monthly_budget_usd!)} / month</p><p>{priorities[plan.priority]} · {metric}/100</p>
+                <p className="text-teal-100">{seasons[plan.season]} · {temp(temperature)}</p><p>{seasons[plan.season==="jan"?"jul":"jan"]} · {temp(opposite)}</p></div>
+            </Link>)}</div>
+        </section></> : active && <section className="glass rounded-3xl p-6"><h2 className="text-2xl">Choose your three places</h2><p className="my-3">Set your budget and save a shortlist to your account for monthly suggestions and cost updates.</p><Link href="/planner" className="underline">Open planner →</Link></section>}
+      <div className="grid items-start gap-5 md:grid-cols-2">
+        <section className="glass space-y-4 rounded-3xl p-6"><h2 className="text-2xl">Your reports</h2>
+          {reports.error?<p>We couldn’t check your purchases. Please try again.</p>:reports.data?.length?reports.data.map(r=>
+            <a className="block underline" href={"/results/"+r.run_id} key={r.run_id}>Open report · {date(r.created_at)} ↗</a>):<p>No report linked here yet. If you paid before, use the link on your receipt or <Link className="underline" href="/support">email support</Link>. Please don’t pay again.</p>}
+          <Link className="block text-teal-100 underline" href="/start">Start a free preview</Link>
+        </section>
+        <section id="billing" className="glass scroll-mt-4 space-y-4 rounded-3xl p-6">
+          <h2 className="text-2xl">Membership &amp; billing</h2>
+          {!subs ? <p>Billing is unavailable. Please refresh or contact support.</p> : current?.length?current.map(s=>
+            <div className="space-y-3" key={s.subscription_id}>
+              <p>Plus · {s.status.replace("_"," ")}{s.status==="cancelled" && s.ends_at?" · Ends "+date(s.ends_at):s.status==="active" && s.renews_at?" · Renews "+date(s.renews_at):""}</p>
+              {!accessible(s) && <p>Plus access is inactive. Check billing for payment details.</p>}
+              <AccountAction kind="billing" id={s.subscription_id} title={s.status==="cancelled"?"Manage billing":"Manage billing and cancel"}/>
+              <p className="text-sm text-white/75">Open Lemon Squeezy to update your payment method or manage renewal. Cancelling stops the next renewal. Access continues until the end of your paid period.</p>
+            </div>):returning?<p>Waiting for your billing status. Keep your receipt.</p>:offerOpen()?<>
+              <p>Plus · $9.99 USD/month</p><p className="text-sm">Save three places across devices. See seasonal comparisons, monthly ideas and in-app cost changes when estimates are revised. Use this account’s email at checkout.</p>
+              <AccountAction kind="checkout" title={c?.sandbox?"Open test checkout":"Continue to checkout"}/>
+            </>:<p>Plus enrollment is currently closed.</p>}
+          <p className="text-sm text-white/75">One-time reports stay yours after cancellation.</p>
+        </section>
+      </div>
+      {save.data && <AccountAction kind="clear" title="Delete account shortlist"/>}
+      <p className="text-sm text-white/75">Need help or want to delete your account? <Link className="underline" href="/support">Email support</Link></p>
+    </div>
+  </main>;
 }

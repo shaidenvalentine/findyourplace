@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
 import { getRun, isUnlocked } from "@/lib/server/runStore";
+import { localScene } from "@/data/scenes";
 import { LOCATIONS } from "@/data/locations";
 import { titleCase } from "@/lib/utils";
 
@@ -21,7 +22,7 @@ export const runtime = "nodejs";
 
 const INK = "#ffffff";
 const MUT = "rgba(255,255,255,0.66)";
-const FAINT = "rgba(255,255,255,0.45)";
+const FAINT = "rgba(255,255,255,0.7)";
 const TEAL = "#2fbcae";
 const TEAL_BRIGHT = "#54e0cf";
 const CHIP_BG = "rgba(255,255,255,0.10)";
@@ -279,7 +280,40 @@ function Chip({ children, color = INK }: { children: React.ReactNode; color?: st
   );
 }
 
-function frame(content: React.ReactNode, footer: string) {
+async function loadScene(id?: string) {
+  const scene = localScene(id);
+  if (!scene) return null;
+  try {
+    const bytes = await readFile(path.join(process.cwd(), "public", scene.src));
+    return { src: `data:image/jpeg;base64,${bytes.toString("base64")}`, credit: scene.credit };
+  } catch {
+    return null; // Keep the gradient if a packaged asset is unavailable.
+  }
+}
+
+type Scene = Awaited<ReturnType<typeof loadScene>>;
+
+function Scenery({ photo, wide = false }: { photo: Scene; wide?: boolean }) {
+  if (!photo) return null;
+  return (
+    <div style={{ display: "flex", position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img alt="" src={photo.src} width={wide ? 1200 : 1080} height={wide ? 630 : 1920}
+        style={{ position: "absolute", width: "100%", height: "100%", objectFit: "cover" }} />
+      <div style={{
+        display: "flex", width: "100%", height: "100%",
+        background: wide
+          ? "linear-gradient(to right, rgba(5,16,24,0.93), rgba(5,16,24,0.55))"
+          : "linear-gradient(to bottom, rgba(5,16,24,0.78) 0%, rgba(5,16,24,0.06) 16%, rgba(5,16,24,0.68) 35%, rgba(5,16,24,0.84) 75%, rgba(5,16,24,0.98) 100%)",
+      }} />
+      <div style={{ display: "flex", position: "absolute", bottom: 32, left: 88, fontSize: 22, color: MUT }}>
+        Photo · {photo.credit} · findyourplace.app/scenes/credits.txt
+      </div>
+    </div>
+  );
+}
+
+function photoFrame(photo: Scene, content: React.ReactNode, footer: string) {
   return (
     <div
       style={{
@@ -294,8 +328,9 @@ function frame(content: React.ReactNode, footer: string) {
         fontFamily: "SG",
       }}
     >
+      <Scenery photo={photo} />
       <Brand />
-      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, justifyContent: "center" }}>{content}</div>
+      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, justifyContent: "flex-end", paddingBottom: 102 }}>{content}</div>
       <div style={{ display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", fontSize: 30, fontWeight: 500, color: MUT, letterSpacing: -0.3 }}>{footer}</div>
         <div style={{ display: "flex", fontSize: 30, fontWeight: 500, color: FAINT }}>findyourplace.app</div>
@@ -312,8 +347,21 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
   const isOg = url.searchParams.get("format") === "og";
   const W = isOg ? 1200 : 1080;
   const H = isOg ? 630 : 1920;
-  const fonts = await loadFonts();
-  const opts = { width: W, height: H, fonts };
+  const view = url.searchParams.get("view");
+  // Gallery requests must never turn an expired or stale result into a generic share.
+  if (view && !run) return new Response(null, { status: 404 });
+  const unlocked = run ? await isUnlocked(runId) : false;
+  if (view === "reveal" && !unlocked) return new Response(null, { status: 409 });
+  const reveal = unlocked && view !== "teaser";
+  const place = reveal && run ? run.ranking[0]?.id : undefined;
+  // Art for the free deck is independent of the private ranking.
+  const backdrop = isOg || !run ? "queenstown-new-zealand"
+    : slide === "place" ? (reveal ? undefined : "queenstown-new-zealand")
+    : slide === "cta" ? (place === "lisbon-portugal" ? "kyoto-japan" : "lisbon-portugal")
+    : place === "lake-bled-slovenia" ? "cape-town-south-africa" : "lake-bled-slovenia";
+  const [fonts, photo] = await Promise.all([loadFonts(), loadScene(backdrop)]);
+  const opts = { width: W, height: H, fonts, headers: { "Cache-Control": "private, no-store" } };
+  const frame = (content: React.ReactNode, footer: string) => photoFrame(photo, content, footer);
 
   // ── No run → minimal brand hero (for /og fallbacks) ─────────────────────────
   if (!run) {
@@ -332,6 +380,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
             fontFamily: "SG",
           }}
         >
+          <Scenery photo={photo} wide={isOg} />
           <Brand size={56} />
           <div style={{ display: "flex", fontSize: 54, fontWeight: 300, color: MUT, marginTop: 32, letterSpacing: -1 }}>
             Find the place that actually fits you.
@@ -342,7 +391,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
     );
   }
 
-  const unlocked = await isUnlocked(runId);
+  const hasCurrentCity = Boolean(run.currentCity?.trim()) && !run.currentCityFit.estimated;
   const archetype = run.personality.archetype.replace(/^The /, "");
   const traits = run.personality.traits.slice(0, 3);
   const top = run.ranking[0];
@@ -372,6 +421,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
             fontFamily: "SG",
           }}
         >
+          <Scenery photo={photo} wide />
           <Brand size={40} />
           <div style={{ display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", flexDirection: "column", maxWidth: 760 }}>
@@ -472,7 +522,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
       );
 
     // Unlocked + photo → cinematic reveal in the new identity.
-    if (unlocked && photoLooksOk && loc) {
+    if (reveal && photoLooksOk && loc) {
+      const scene = await loadScene(loc.id);
       return new ImageResponse(
         (
           <div
@@ -488,7 +539,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={loc.image_url as string}
+              src={scene?.src ?? (loc.image_url as string)}
               alt={loc.name}
               width={W}
               height={H}
@@ -536,7 +587,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
                   <div
                     style={{
                       display: "flex",
-                      fontSize: loc.name.length > 12 ? 130 : 170,
+                      fontSize: Math.min(170, 1080 / Math.max(...loc.name.split(" ").map(word => word.length))),
                       fontWeight: 300,
                       lineHeight: 0.95,
                       letterSpacing: -5,
@@ -557,6 +608,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
               <div style={{ display: "flex", fontSize: 30, fontWeight: 500, color: "rgba(255,255,255,0.8)", marginTop: 44 }}>
                 findyourplace.app · where do you belong?
               </div>
+              {scene && <div style={{ display: "flex", marginTop: 18, fontSize: 22, color: MUT }}>
+                Photo · {scene.credit} · findyourplace.app/scenes/credits.txt
+              </div>}
             </div>
           </div>
         ),
@@ -565,7 +619,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
     }
 
     // Unlocked, no usable photo → stage reveal.
-    if (unlocked && loc) {
+    if (reveal && loc) {
       return new ImageResponse(
         frame(
           <div style={{ display: "flex", flexDirection: "column" }}>
@@ -675,8 +729,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
             </div>
           </div>
 
-          {/* The gap — the sharer's real numbers */}
-          <div style={{ display: "flex", flexDirection: "row", marginTop: 60 }}>
+          {hasCurrentCity && <div style={{ display: "flex", flexDirection: "row", marginTop: 60 }}>
             <Chip color={TEAL_BRIGHT}>
               {alreadyHome
                 ? "it might be where I already am"
@@ -684,7 +737,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
                   ? `+${delta} fit vs my city's ${currentScore}`
                   : `my city scores ${currentScore}/100`}
             </Chip>
-          </div>
+          </div>}
         </div>,
         "guess where?",
       ),
@@ -715,10 +768,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
             <span style={{ color: TEAL_BRIGHT }}>live?</span>
           </div>
           <div style={{ display: "flex", fontSize: 40, color: MUT, marginTop: 48 }}>
-            250 places, scored against who you actually are.
+            250 places. Which one fits you?
           </div>
         </div>,
-        "60 seconds · free to start",
+        "free to start",
       ),
       opts,
     );

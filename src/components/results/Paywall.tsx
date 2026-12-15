@@ -14,8 +14,8 @@ const INCLUDES = [
   "The name of your #1 place, revealed",
   "Your move plan — the steps to actually get there",
   `The full ranking of all ${LOCATION_COUNT} places`,
-  "Per-place tax deep-dive + annual circuit",
-  "Your shareable result card",
+  "Reasons and trade-offs for your top matches",
+  "A downloadable copy of your ranking",
 ];
 
 export function Paywall({
@@ -37,7 +37,7 @@ export function Paywall({
   }, [runId]);
 
   async function startCheckout() {
-    if (!emailValid) return;
+    if (busy || !emailValid) return;
     setBusy(true);
     setErr(null);
     track("checkout_start", { runId }); // Meta "InitiateCheckout"
@@ -66,6 +66,9 @@ export function Paywall({
         window.location.href = data.url;
         return;
       }
+
+      if (data.mode === "already-unlocked") return onUnlocked();
+      if (data.mode !== "dev") throw new Error("Checkout unavailable");
 
       // Dev mode (no rail configured): simulate a verified unlock so the funnel completes.
       const unlock = await fetch("/api/unlock", {
@@ -98,7 +101,7 @@ export function Paywall({
       <div className="mb-4 flex items-baseline gap-2.5">
         <span className="text-5xl font-light tabular-nums tracking-tight">{PRICE_LABEL}</span>
         <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">
-          launch price
+          pay once
         </span>
       </div>
 
@@ -111,6 +114,7 @@ export function Paywall({
         ))}
       </ul>
 
+      <Link href="/login" className="mb-4 block text-sm underline">Already paid? Find my results</Link>
       <Input
         type="email"
         inputMode="email"
@@ -125,7 +129,7 @@ export function Paywall({
       <p className="mb-3 min-h-4 text-xs text-muted-foreground">
         {touched && email.length > 0 && !emailValid
           ? "Enter a valid email for your purchase receipt."
-          : "Your purchase receipt includes a link back to your results."}
+          : "Use the same email at checkout to receive and recover your results."}
       </p>
 
       <Button
@@ -150,7 +154,7 @@ export function Paywall({
         <ShieldCheck className="size-3.5" /> 7-day refund promise. Contact details in our Terms.
       </div>
       <p className="mt-2 text-center text-xs text-muted-foreground">
-        Apple Pay &amp; cards · one-time · instant access · no subscription
+        One payment · no automatic renewal
         <br />
         By unlocking you agree to the{" "}
         <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">

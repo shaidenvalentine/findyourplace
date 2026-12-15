@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-const m = vi.hoisted(() => ({ db: vi.fn(), get: vi.fn(), put: vi.fn(), provider: vi.fn(), checkout: vi.fn(), build: vi.fn() }));
+const m = vi.hoisted(() => ({ unlocked: vi.fn(), db: vi.fn(), get: vi.fn(), put: vi.fn(), provider: vi.fn(), checkout: vi.fn(), build: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseAdmin: m.db }));
-vi.mock("@/lib/server/runStore", () => ({ getRun: m.get, putRun: m.put }));
+vi.mock("@/lib/server/runStore", () => ({ isUnlocked: m.unlocked, getRun: m.get, putRun: m.put }));
 vi.mock("@/lib/pricing", () => ({ activePaymentProvider: m.provider, PRICE_CENTS: 2900, CURRENCY: "usd" }));
 vi.mock("@/lib/server/lemonsqueezy", () => ({ createLemonCheckout: m.checkout }));
 vi.mock("@/lib/buildRun", () => ({ buildScoredRun: m.build }));
@@ -14,6 +14,16 @@ beforeEach(() => {
   m.get.mockResolvedValue({ runId: "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd" }); m.checkout.mockResolvedValue("https://checkout.example/test");
 });
 afterEach(() => vi.unstubAllEnvs());
+it("does not sell an unlocked result again", async () => {
+  m.unlocked.mockResolvedValue(true);
+  expect(await (await POST(request())).json()).toEqual({ mode: "already-unlocked" });
+  expect(m.checkout).not.toHaveBeenCalled();
+});
+it("blocks checkout if access cannot be checked", async () => {
+  m.unlocked.mockRejectedValue(new Error("offline"));
+  expect((await POST(request())).status).toBe(503);
+  expect(m.checkout).not.toHaveBeenCalled();
+});
 it("blocks real checkout without durable storage", async () => {
   m.db.mockReturnValue(null);
   expect((await POST(request())).status).toBe(503); expect(m.checkout).not.toHaveBeenCalled();
@@ -28,6 +38,12 @@ it("blocks checkout when rebuilt results cannot be saved", async () => {
 });
 it("starts checkout for a persisted result", async () => {
   expect((await POST(request())).status).toBe(200); expect(m.checkout).toHaveBeenCalledOnce();
+});
+it("pauses new sales if the production results sender is missing", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("RESEND_API_KEY", "");
+  expect((await POST(request())).status).toBe(503);
+  expect(m.checkout).not.toHaveBeenCalled();
 });
 it("disables production dev checkout", async () => {
   m.provider.mockReturnValue("dev"); vi.stubEnv("NODE_ENV", "production");

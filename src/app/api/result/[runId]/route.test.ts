@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const m = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), unlocked: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/server/runStore", () => ({ getRun: m.get, putRun: m.put, isUnlocked: m.unlocked }));
+vi.mock("@/lib/server/runStore", () => ({ getRun: m.get, putRun: m.put, getUnlock: m.unlocked }));
 import { GET, POST } from "./route";
 import { buildScoredRun } from "@/lib/buildRun";
 const runId = "bb79dd74-80f9-4053-8bf0-85b8eea6a1cd";
@@ -25,9 +25,11 @@ it("strips raw biography and cannot unlock through client flags", async () => {
 });
 it("preserves paid persisted results when browser inputs are absent", async () => {
   m.get.mockResolvedValue(buildScoredRun({ runId, createdAt: 1, inputs: { workStyle: "remote" }, source: "quiz" }));
-  m.unlocked.mockResolvedValue(true);
+  m.unlocked.mockResolvedValue({ amountCents: 0 });
   const response = await POST(request({ inputs: null }), ctx);
-  expect((await response.json()).locked.ranking).toHaveLength(250);
+  const body = await response.json();
+  expect(body.amountCents).toBe(0);
+  expect(body.locked.ranking).toHaveLength(250);
   expect(m.put).not.toHaveBeenCalled();
 });
 it("rejects an invalid path ID before looking up results", async () => {

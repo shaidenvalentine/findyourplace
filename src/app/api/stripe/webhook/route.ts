@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { deliverResults } from "@/lib/server/deliverResults";
 import { getRun, markUnlocked } from "@/lib/server/runStore";
 import { getCreatorStore } from "@/lib/creators/store";
 import { stripeSessionUnlocks } from "@/lib/unlockDecision";
@@ -46,11 +47,17 @@ export async function POST(req: NextRequest) {
     // `no_payment_required` = a $0 session (100% promotion code) — no PaymentIntent
     // exists, but the checkout genuinely completed. See stripeSessionUnlocks + tests.
     if (runId && stripeSessionUnlocks(session.payment_status)) {
+      const run = await getRun(runId);
+      if (!run?.ranking?.length) return NextResponse.json({ error: "Missing results" }, { status: 503 });
       await markUnlocked(runId, {
         providerRef: session.id,
         amountCents: session.amount_total ?? PRICE_CENTS,
       });
 
+      if (!await deliverResults(run, session.id, session.customer_details?.email ?? session.customer_email)) {
+        return NextResponse.json({ error: "Retry result email" }, { status: 503 });
+      }
+      if (session.amount_total === 0) return NextResponse.json({ received: true });
       // Server-verified Purchase → Meta CAPI. Same event_id as the client copy so Meta
       // dedups; this server copy fires even when the browser Pixel is blocked.
       await sendCapiEvent({
@@ -62,7 +69,6 @@ export async function POST(req: NextRequest) {
       });
 
       // Record the creator conversion (50% cut by default).
-      const run = await getRun(runId);
       if (run?.creatorId) {
         const store = getCreatorStore();
         const creator = await store.getCreatorById(run.creatorId);

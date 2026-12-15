@@ -211,3 +211,33 @@ body::before {
     scroll-behavior: auto !important;
   }
 }
+
+/* Leave the view open beside the heading and below the mobile CTA. */
+.world-scrim {
+  background: linear-gradient(90deg, #07141bf5, #07141bb8 35%, transparent 80%),
+              linear-gradient(0deg, #07141ba6, transparent 30%);
+}
+@media (max-width: 767px) {
+  .world-scrim {
+    background: linear-gradient(180deg, #07141bed, #07141bc9 62%, transparent 83%, #07141ba8);
+  }
+}
+.world-closing {
+  background: linear-gradient(#0b131f66, #08131cdd), url("/scenes/sydney-australia.jpg") center 60% / cover;
+}
+.world-view {
+  isolation: isolate;
+  --landscape: url("/scenes/cape-town-south-africa.jpg");
+}
+.world-view::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, #07131c9c, #07131cd9 34%, #07131cf0 100%),
+              var(--landscape) center / cover;
+}
+.world-lake { --landscape: url("/scenes/lake-bled-slovenia.jpg"); }
+.world-city { --landscape: url("/scenes/lisbon-portugal.jpg"); }
+.world-alpine { --landscape: url("/scenes/queenstown-new-zealand.jpg"); }

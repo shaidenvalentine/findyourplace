@@ -3,8 +3,8 @@ import type { Location } from "@/lib/scoring";
 /**
  * Worldwide current-city resolution. Turns ANY free-text input ("Seseh Bali",
  * "Lisbon, Portugal", "Chengdu", "Portugal") into a REAL feature vector:
- *   1. alias table        — neighborhoods / alt-names → a curated city
- *   2. dataset match       — exact, then comma-part, then word-token
+ *   1. dataset match       — exact place or leading city field
+ *   2. alias table         — neighborhoods / alt-names → a curated city
  *   3. country synthesis    — average of that country's curated places
  *   4. global-median synth  — last resort, still grounded (never a random hash)
  *
@@ -30,8 +30,9 @@ const ALIASES: Record<string, string> = {
   ubud: "Ubud", seminyak: "Bali", kuta: "Bali", sanur: "Bali", uluwatu: "Bali", denpasar: "Bali",
   "nusa dua": "Bali", jimbaran: "Bali", "bali island": "Bali",
   // Common metro neighborhoods
-  brooklyn: "New York", manhattan: "New York", nyc: "New York", "new york city": "New York",
-  hollywood: "Los Angeles", "la, ca": "Los Angeles", "santa monica": "Los Angeles", venice: "Los Angeles",
+  brooklyn: "New York City", manhattan: "New York City", nyc: "New York City", "new york": "New York City",
+  "hollywood, ca": "Los Angeles", "la, ca": "Los Angeles", "santa monica": "Los Angeles",
+  "venice beach": "Los Angeles", "venice, ca": "Los Angeles",
   "south beach": "Miami", "miami beach": "Miami",
   shoreditch: "London", hackney: "London",
   // Other frequent nomad spots → nearest curated
@@ -43,11 +44,12 @@ const COUNTRY_NORM: Record<string, string> = {
   usa: "United States", us: "United States", "u.s.": "United States", "u.s.a.": "United States",
   america: "United States", "united states of america": "United States",
   uk: "United Kingdom", "u.k.": "United Kingdom", britain: "United Kingdom", england: "United Kingdom",
-  uae: "United Arab Emirates", "czech republic": "Czechia", "south korea": "South Korea",
+  "united arab emirates": "UAE", czechia: "Czech Republic", "south korea": "South Korea",
 };
 
 // Bare-city → country, for well-known places not in the curated set (no comma given).
 const CITY_COUNTRY: Record<string, string> = {
+  venice: "Italy",
   chengdu: "China", chongqing: "China", shenzhen: "China", guangzhou: "China", hangzhou: "China",
   nagoya: "Japan", sapporo: "Japan", busan: "South Korea", kaohsiung: "Taiwan",
   surabaya: "Indonesia", bandung: "Indonesia", cebu: "Philippines", davao: "Philippines",
@@ -150,40 +152,36 @@ export function resolvePlace(input: string, locations: Location[]): ResolveResul
   if (!raw || raw.toLowerCase() === "unknown") {
     return { location: synthesize("your area", null, locations), matched: null, resolvedName: "your area", estimated: true };
   }
-  const norm = raw.toLowerCase();
+  const norm = raw.toLowerCase().replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ");
   const parts = norm.split(",").map((s) => s.trim()).filter(Boolean);
   const byName = (n: string) => locations.find((l) => l.name.toLowerCase() === n);
 
-  // 1) exact dataset match on the whole string or any comma part (city part).
-  let matched = byName(norm) || parts.map(byName).find(Boolean);
-
-  // 2) alias table (substring/word match) → canonical curated city.
-  if (!matched) {
-    for (const key of Object.keys(ALIASES)) {
-      const k = key.replace(/_/g, " ");
-      if (norm === k || norm.includes(k)) { matched = byName(ALIASES[key].toLowerCase()); if (matched) break; }
-    }
-  }
-
-  // 3) word-token dataset match (e.g. "canggu bali" → Canggu).
-  if (!matched) {
-    const words = norm.split(/[,\s]+/).filter(Boolean);
-    matched = words.map(byName).find(Boolean);
-  }
-
-  if (matched) {
+  const countries = new Map(locations.map(l => [l.country.toLowerCase(), l.country]));
+  const knownCountry = (s: string) => countries.get(s) ?? (Object.hasOwn(COUNTRY_NORM, s) ? COUNTRY_NORM[s] : undefined);
+  const normCountry = (s: string) => knownCountry(s) ?? titleCase(s);
+  const last = parts.at(-1) ?? "";
+  const leading = parts[0] ?? norm;
+  const suffix = parts.length === 1 && !byName(norm)
+    ? leading.split(" ").slice(1).slice(-4).map((_, i, words) => words.slice(i).join(" ")).find(s => knownCountry(s))
+    : undefined;
+  const city = suffix ? leading.slice(0, -suffix.length).trim() : leading;
+  const explicitCountry = (suffix ? knownCountry(suffix) : parts.length > 1 ? knownCountry(last) : null)
+    ?? (last === "bali" || city.endsWith(" bali") ? "Indonesia" : null);
+  const alias = (name: string) => {
+    const target = ALIASES[name.replaceAll(" ", "_")] ?? ALIASES[name];
+    return typeof target === "string" ? byName(target.toLowerCase()) : undefined;
+  };
+  const local = city.replace(/ bali$/, "");
+  const matched = byName(norm) ?? byName(city) ?? alias(norm) ?? alias(city)
+    ?? (local !== city ? byName(local) ?? alias(local) : undefined);
+  if (matched && (!explicitCountry || matched.country === explicitCountry)) {
     return { location: matched, matched, resolvedName: matched.name, estimated: false };
   }
 
   // 4) country synthesis. Identify a country from any part / known city→country map.
-  const normCountry = (s: string) => COUNTRY_NORM[s] ?? titleCase(s);
-  const datasetCountries = new Set(locations.map((l) => l.country));
-  let country: string | null = null;
+  let country: string | null = explicitCountry;
   let cityLabel = parts[0] ? titleCase(parts[0]) : titleCase(raw);
-  for (const part of parts) {
-    const cand = normCountry(part);
-    if (datasetCountries.has(cand)) { country = cand; break; }
-  }
+  if (!country && countries.has(normCountry(city).toLowerCase())) country = normCountry(city);
   if (!country) {
     const cityKey = parts[0] ?? norm;
     if (CITY_COUNTRY[cityKey]) country = CITY_COUNTRY[cityKey];
