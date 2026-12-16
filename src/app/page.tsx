@@ -1,4 +1,4 @@
-import { PRICE_LABEL } from "@/lib/pricing";
+import { PRICE_LABEL, PLUS_LABEL } from "@/lib/pricing";
 import { WorldHero } from "@/components/marketing/WorldHero";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
@@ -54,7 +54,7 @@ export default function LandingPage() {
                 </Link>
               </Button>
               <p className="text-sm text-white/90">
-                Free preview · {PRICE_LABEL} full report
+                Free preview · {PRICE_LABEL} once or {PLUS_LABEL}/month with Plus
                 <LiveCounter />
               </p>
             </div>

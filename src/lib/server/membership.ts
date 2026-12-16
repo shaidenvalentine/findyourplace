@@ -1,4 +1,7 @@
 import "server-only";
+import { reportProof, saveMemberReport, validReportProof } from "./memberReports";
+import { PLUS_CENTS } from "@/lib/pricing";
+import { reportId } from "@/lib/reportReturn";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { checkoutEmail } from "./deliverResults";
@@ -70,7 +73,7 @@ function hosted(raw:unknown){
   if(url.protocol!=="https:" || !url.hostname.endsWith(".lemonsqueezy.com") || url.username || url.password || url.port) throw new Error("Unexpected billing host");
   return url.href;
 }
-export async function checkout(c:Config,email:string) {
+export async function checkout(c:Config,email:string,runId?:string) {
   // Lemon keeps prior prices and orders by creation time, newest first.
   // Never search older prices for a match if the current terms changed.
   const prices=await lemon(c,"prices?filter[variant_id]="+c.variant+"&page[size]=2");
@@ -81,26 +84,27 @@ export async function checkout(c:Config,email:string) {
     throw new Error("Ambiguous price history");
   const p=price.attributes;
   if (price.type!=="prices" || (c.price && price.id!==c.price) || String(p.variant_id)!==c.variant || p.category!=="subscription" ||
-    p.scheme!=="standard" || p.unit_price!==999 || p.renewal_interval_unit!=="month" ||
+    p.scheme!=="standard" || ![999, PLUS_CENTS].includes(p.unit_price) || p.renewal_interval_unit!=="month" ||
     p.renewal_interval_quantity!==1 || p.trial_interval_unit || p.setup_fee_enabled || p.setup_fee || p.usage_aggregation)
     throw new Error("Plan does not match the advertised price");
   const db=getSupabaseAdmin();
   if(!db)throw new Error("No storage");
-  const url=accountReturn(c.sandbox);
+  let url=accountReturn(c.sandbox);
   if(!url)throw new Error("Test return URL missing");
+  if(reportId(runId))url+="&report="+runId;
   const lock=await db.rpc("member_reserve",{address:email,testing:c.sandbox});
   if(lock.error)throw new Error("Unavailable");
   if(!lock.data)return null;
 
   const result=await lemon(c,"checkouts",{data:{type:"checkouts",attributes:{
-    test_mode:c.sandbox,preview:true,expires_at:new Date(Date.now()+15*60000).toISOString(),
-    checkout_data:{email},checkout_options:{discount:false,subscription_preview:true},
-    product_options:{name:"Find Your Place Plus",description:"Monthly place suggestions, seasonal comparisons and saved cost tracking. Renews monthly until cancelled. Personal report sold separately.",
+    custom_price:PLUS_CENTS,test_mode:c.sandbox,preview:true,expires_at:new Date(Date.now()+15*60000).toISOString(),
+    checkout_data:{email,custom:runId?{plus_report:runId,proof:reportProof(runId,c.sandbox,email)}:undefined},checkout_options:{discount:false,subscription_preview:true},
+    product_options:{name:"Find Your Place Plus",description:"Full rankings, downloads, monthly suggestions and cost tracking during membership. Renews monthly until cancelled.",
       enabled_variants:[Number(c.variant)],redirect_url:url,receipt_link_url:url,receipt_button_text:"Open my account",
       receipt_thank_you_note:"Sign in with your billing email. Manage or cancel under Account → Membership & billing. For help, visit www.findyourplace.app/support."}
   },relationships:{store:{data:{type:"stores",id:c.store}},variant:{data:{type:"variants",id:c.variant}}}}});
   const a=result.attributes;
-  if(result.type!=="checkouts" || a.test_mode!==c.sandbox || a.preview?.currency!=="USD" || a.preview.subtotal!==999 ||
+  if(result.type!=="checkouts" || a.test_mode!==c.sandbox || a.preview?.currency!=="USD" || a.preview.subtotal!==PLUS_CENTS ||
     String(a.store_id)!==c.store || String(a.variant_id)!==c.variant)throw new Error("Unexpected checkout");
   return hosted(a.url);
 }
@@ -136,7 +140,18 @@ export async function receiveSubscription(raw:string,sig:string|null,c:Config){
   if(a.test_mode!==c.sandbox || String(a.store_id)!==c.store || String(a.variant_id)!==c.variant)return 200;
   const email=checkoutEmail(a.user_email);
   if(!email)return 422;
-  return await syncSubscription(parsed.data,email) ? 200 : 503;
+  if(!await syncSubscription(parsed.data,email))return 503;
+  const custom=event.meta?.custom_data;
+  const id=reportId(custom?.plus_report);
+  if(event.meta.event_name==="subscription_created" && id && validReportProof(custom.proof,id,c.sandbox,email)){
+    try {
+      const latest=await subscriptions(email,c);
+      if(latest.some(s=>s.subscription_id===parsed.data.id && accessible(s))){
+        if(!await saveMemberReport(id,c.sandbox,email))return 409;
+      }
+    } catch { return 503; }
+  }
+  return 200;
 }
 
 async function syncSubscription(sub:z.infer<typeof subscription>,email:string){

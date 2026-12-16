@@ -1,3 +1,6 @@
+import { config } from "@/lib/server/membership";
+import { plusAccess } from "@/lib/server/reportAccess";
+import { reportOwner } from "@/lib/server/memberReports";
 import { NextRequest, NextResponse } from "next/server";
 import { buildScoredRun } from "@/lib/buildRun";
 import { toFreeRun } from "@/lib/run";
@@ -30,6 +33,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Run not found" }, { status: 404 });
   }
 
+  const mode = config();
+  const saved = existing && mode && await reportOwner(runId,mode.sandbox);
+  if (saved && !await isUnlocked(runId) && !await plusAccess(runId)) {
+    return NextResponse.json({error:"Start a new quiz to change these preferences."},{status:403});
+  }
   // An estimate must reference the exact saved winner, even after an engine update.
   // Ignore the implicit taxSensitivity sent by older tax forms.
   const { annualIncomeBand, taxResidenceCountry, isUsCitizen, hasInvestmentIncome } = body.additionalInputs;
@@ -43,7 +51,7 @@ export async function POST(req: NextRequest) {
     await putRun(snapshot);
     return NextResponse.json({ free: toFreeRun(snapshot) });
   }
-  if (existing && await isUnlocked(runId)) {
+  if (existing && (saved || await isUnlocked(runId))) {
     return NextResponse.json({ error: "Your report is unlocked. Refresh to view your saved ranking." }, { status: 409 });
   }
 

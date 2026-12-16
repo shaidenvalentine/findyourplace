@@ -73,7 +73,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2>Accounts and support</h2>
-          <p>Signing in uses a single-use email code and a session cookie that lasts up to 30 days. Sign out to end that session. We use your signed-in email to check for an existing subscription with Lemon Squeezy before Plus checkout and when you refresh or restore membership. We store membership status, billing references and dates, and any shortlist, preferences and cost baseline you save to your account. You can delete the account shortlist in Account. Device saves are separate and stay in your browser until cleared.</p>
+          <p>Signing in uses a single-use email code and a session cookie that lasts up to 30 days. Sign out to end that session. We use your signed-in email to check for an existing subscription with Lemon Squeezy before Plus checkout and when you refresh or restore membership. When you open results with Plus, we link the saved report to your account so you can reopen it on other devices. We store membership status, billing references and dates, and any shortlist, preferences and cost baseline you save to your account. You can delete the account shortlist in Account. Device saves are separate and stay in your browser until cleared.</p>
           <p>When you contact support, we forward your reply address and message to our support inbox. We use request limits to reduce unwanted messages.</p>
         </section>
         <section>

@@ -1,3 +1,6 @@
+import { plusAccess } from "@/lib/server/reportAccess";
+import { localRequest } from "@/lib/server/member";
+import { offerOpen } from "@/lib/server/membership";
 import { NextRequest, NextResponse } from "next/server";
 import { getRun, getUnlock, putRun } from "@/lib/server/runStore";
 import { buildScoredRun } from "@/lib/buildRun";
@@ -16,7 +19,7 @@ import type { OnboardingData } from "@/types/onboarding";
  * cached inputs as a fallback so any lambda can rebuild the run deterministically.
  * Result: no more "run error on first try" cold-start race.
  */
-async function handleResult(runId: string, fallbackInputs?: OnboardingData) {
+async function handleResult(runId: string, fallbackInputs?: OnboardingData, save = false) {
   if (!z.uuid().safeParse(runId).success) {
     return NextResponse.json({ error: "Invalid result ID" }, { status: 422 });
   }
@@ -42,14 +45,18 @@ async function handleResult(runId: string, fallbackInputs?: OnboardingData) {
 
   const unlocked = await getUnlock(runId);
   const free = toFreeRun(run);
-  if (!unlocked) return NextResponse.json({ free, unlocked: false });
+  const headers = { "Cache-Control": "private, no-store" };
+  if (!unlocked && !await plusAccess(runId,save)) {
+    return NextResponse.json({ free, unlocked: false, plusAvailable: offerOpen() }, {headers});
+  }
   if (!run.ranking?.length) return NextResponse.json({ error: "Incomplete result" }, { status: 503 });
   return NextResponse.json({
     free,
     unlocked: true,
-    amountCents: unlocked.amountCents,
+    amountCents: unlocked?.amountCents ?? null,
+    access: unlocked ? "permanent" : "plus",
     locked: { ranking: run.ranking, circuit: run.circuit },
-  });
+  }, {headers});
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ runId: string }> }) {
@@ -65,6 +72,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ run
   } catch {
     // Preserve body-free POST as the existing GET-equivalent contract.
     return handleResult(runId);
+  }
+  if (localRequest(req) && z.object({ openReport:z.literal(true) }).strict().safeParse(body).success) {
+    return handleResult(runId,undefined,true);
   }
   const parsed = z.object({ inputs: scoringInputsSchema.nullish() }).safeParse(body);
   if (!parsed.success) {

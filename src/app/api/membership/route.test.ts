@@ -90,7 +90,7 @@ it("opens exactly one checkout for a new customer",async()=>{
   const price={type:"prices",id:"7",attributes:{variant_id:6,category:"subscription",scheme:"standard",unit_price:999,renewal_interval_unit:"month",renewal_interval_quantity:1}};
   m.api.mockResolvedValueOnce(Response.json({data:[],meta:{page:{total:0}}}))
     .mockResolvedValueOnce(Response.json({data:[price]}))
-    .mockResolvedValueOnce(Response.json({data:{type:"checkouts",attributes:{test_mode:true,store_id:5,variant_id:6,preview:{currency:"USD",subtotal:999},url:"https://example.lemonsqueezy.com/mock"}}}));
+    .mockResolvedValueOnce(Response.json({data:{type:"checkouts",attributes:{test_mode:true,store_id:5,variant_id:6,preview:{currency:"USD",subtotal:499},url:"https://example.lemonsqueezy.com/mock"}}}));
   expect((await post("checkout")).status).toBe(200);
   expect(m.api.mock.calls.map(c=>c[1].method)).toEqual(["GET","GET","POST"]);
 });

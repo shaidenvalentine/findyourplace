@@ -1,3 +1,5 @@
+import { PLUS_LABEL } from "@/lib/pricing";
+import { accountPath, reportId } from "@/lib/reportReturn";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
@@ -15,10 +17,11 @@ const money=(v:number)=>"$"+v.toLocaleString("en-US");
 const date=(s:string)=>new Date(s).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
 const temp=(n:number|null|undefined)=>n==null?"Unknown":n+"°C";
 
-export default async function Dashboard({searchParams}:{searchParams:Promise<{return?:string}>}){
+export default async function Dashboard({searchParams}:{searchParams:Promise<{return?:string;report?:string}>}){
   const returning=(await searchParams).return==="1";
+  const runId=reportId((await searchParams).report);
   const email=await memberEmail();
-  if(!email)redirect(returning?"/login?return=1":"/login");
+  if(!email)redirect(accountPath(returning,runId,true));
   const db=getSupabaseAdmin()!;
   const c=config();
   const [reports,save,subs]=await Promise.all([
@@ -27,6 +30,9 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{re
     c?subscriptions(email,c).catch(()=>null):[],
   ]);
   const active=subs?.some(s=>accessible(s));
+  if(runId && (active || reports.data?.some(r=>r.run_id===runId))) redirect("/results/"+runId);
+  const savedReports=active && c ? await db.from("member_reports").select("run_id,created_at").eq("email",email)
+    .eq("sandbox",c.sandbox).order("created_at",{ascending:false}) : null;
   const current=subs?.filter(s=>s.status!=="expired");
   const plan=parsePlan(save.data?.plan,new Set(LOCATIONS.map(p=>p.id)));
   const info=active && plan ? monthlyPlan(LOCATIONS,plan,save.data?.baseline??{}) : null;
@@ -41,7 +47,7 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{re
         <p className="mt-3 break-all text-sm text-white/75">{email}</p>
         <nav className="mt-4 flex flex-wrap gap-5 text-sm text-teal-100 underline underline-offset-4"><Link href="/planner">Planner</Link><a href="#billing">Membership &amp; billing</a><Link href="/support">Email support</Link></nav>
       </div>
-      {returning && !current?.length && <CheckMembership/>}
+      {returning && !current?.length && <CheckMembership runId={runId}/>}
       {save.error ? <p>We couldn’t load your saved places. Please refresh.</p> : info && plan ?
         <><section className="glass rounded-3xl p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl">Your cost watch</h2><Link className="underline" href="/planner">Edit shortlist</Link></div>
@@ -65,14 +71,18 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{re
                 <p className="text-teal-100">{seasons[plan.season]} · {temp(temperature)}</p><p>{seasons[plan.season==="jan"?"jul":"jan"]} · {temp(opposite)}</p></div>
             </Link>)}</div>
         </section></> : active && <section className="glass rounded-3xl p-6"><h2 className="text-2xl">Choose your three places</h2><p className="my-3">Set your budget and save a shortlist to your account for monthly suggestions and cost updates.</p><Link href="/planner" className="underline">Open planner →</Link></section>}
-      <div className="grid items-start gap-5 md:grid-cols-2">
+      <div className={runId?"mx-auto max-w-xl":"grid items-start gap-5 md:grid-cols-2"}>
+        {!runId && (
         <section className="glass space-y-4 rounded-3xl p-6"><h2 className="text-2xl">Your reports</h2>
+          {active && <Link className="block underline" href="/start">Take a new quiz with Plus</Link>}
+          {savedReports?.error && <p>We couldn’t load your Plus reports. Please refresh.</p>}
+          {savedReports?.data?.map(r=><a key={r.run_id} className="block underline" href={"/results/"+r.run_id}>Plus report · {date(r.created_at)} ↗</a>)}
           {reports.error?<p>We couldn’t check your purchases. Please try again.</p>:reports.data?.length?reports.data.map(r=>
-            <a className="block underline" href={"/results/"+r.run_id} key={r.run_id}>Open report · {date(r.created_at)} ↗</a>):<p>No report linked here yet. If you paid before, use the link on your receipt or <Link className="underline" href="/support">email support</Link>. Please don’t pay again.</p>}
-          <Link className="block text-teal-100 underline" href="/start">Start a free preview</Link>
-        </section>
+            <a className="block underline" href={"/results/"+r.run_id} key={r.run_id}>Open report · {date(r.created_at)} ↗</a>):active?null:<p>No permanent report linked here yet. If you paid before, use the link on your receipt or <Link className="underline" href="/support">email support</Link>. Please don’t pay again.</p>}
+          {!active && <Link className="block text-teal-100 underline" href="/start">Start a free preview</Link>}
+        </section>)}
         <section id="billing" className="glass scroll-mt-4 space-y-4 rounded-3xl p-6">
-          <h2 className="text-2xl">Membership &amp; billing</h2>
+          <h2 className="text-2xl">{runId && !current?.length && !returning ? "Open your full results with Plus" : "Membership & billing"}</h2>
           {!subs ? <p>Billing is unavailable. Please refresh or contact support.</p> : current?.length?current.map(s=>
             <div className="space-y-3" key={s.subscription_id}>
               <p>Plus · {s.status.replace("_"," ")}{s.status==="cancelled" && s.ends_at?" · Ends "+date(s.ends_at):s.status==="active" && s.renews_at?" · Renews "+date(s.renews_at):""}</p>
@@ -81,11 +91,12 @@ export default async function Dashboard({searchParams}:{searchParams:Promise<{re
               <AccountAction kind="billing" id={s.subscription_id} title={s.status==="cancelled"?"Manage billing":"Manage billing and cancel"}/>
               <p className="text-sm text-white/75">Open Lemon Squeezy to update your payment method or manage renewal. Cancelling stops the next renewal. Access continues until the end of your paid period.</p>
             </div>):returning?<p>Waiting for your billing status. Keep your receipt.</p>:offerOpen()?<>
-              <p>Plus · $9.99 USD/month</p><p className="text-sm">Save three places across devices. See seasonal comparisons, monthly ideas and in-app cost changes when estimates are revised. Use this account’s email at checkout. <Link className="underline" href="/planner#compare-options">Compare options</Link></p>
-              <AccountAction kind="checkout" title={c?.sandbox?"Open test checkout":"Continue to checkout"}/>
+              <p>Plus · {PLUS_LABEL} USD/month</p><p className="text-sm">{runId ? "After checkout you’ll return to your full ranking and download." : "Get full results and downloads for every quiz."} Compare seasons, save three places and see monthly ideas and cost updates. Use the email above at checkout. <Link className="underline" href="/planner#compare-options">Compare options</Link></p>
+              <AccountAction kind="checkout" runId={runId} title={c?.sandbox?"Open test checkout":"Continue to checkout"}/>
             </>:<p>Plus enrollment is currently closed.</p>}
-          {c && (!returning || current?.length) ? <AccountAction kind="restore" title={current?.length?"Refresh billing":"Already paid? Restore Plus"}/> : null}
-          <p className="text-sm text-white/75">One-time reports stay yours after cancellation.</p>
+          {c && (!returning || current?.length) ? <AccountAction kind="restore" runId={runId} title={current?.length?"Refresh billing":"Already paid? Restore Plus"}/> : null}
+          {runId ? <a className="block text-sm underline" href={"/results/"+runId}>Back to my preview</a> :
+            <p className="text-sm text-white/75">One-time reports stay yours after cancellation.</p>}
         </section>
       </div>
       {save.data && <AccountAction kind="clear" title="Delete account shortlist"/>}

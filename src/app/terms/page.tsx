@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
-import { PRICE_LABEL } from "@/lib/pricing";
+import { PRICE_LABEL, PLUS_LABEL } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -38,7 +38,7 @@ export default function TermsPage() {
 
         <section>
           <h2>Optional Plus membership</h2>
-          <p>Plus is a separate monthly subscription at US $9.99 plus applicable tax. It renews automatically each month until cancelled. Visit <Link href="/dashboard#billing" className="underline">Account → Membership &amp; billing</Link> to manage or cancel through Lemon Squeezy. Cancellation stops future renewals. Access continues through the paid period. Your one-time report remains available. Cost updates appear in your account when our estimates change.</p>
+          <p>Plus costs {PLUS_LABEL} USD per month plus applicable tax. Your membership includes full results and downloads for every quiz during your paid period. No additional report purchase is required. It renews automatically each month until cancelled. Visit <Link href="/dashboard#billing" className="underline">Account → Membership &amp; billing</Link> to manage or cancel through Lemon Squeezy. Cancellation stops future renewals. Access continues through the paid period. Your one-time report remains available. Cost updates appear in your account when our estimates change.</p>
         </section>
         <section>
           <h2>Not professional advice</h2>
@@ -53,7 +53,7 @@ export default function TermsPage() {
         <section>
           <h2>Purchases &amp; refunds</h2>
           <p className="mt-2">
-            The unlock is a one-time digital purchase, delivered instantly, processed by Lemon Squeezy
+            The permanent report is a one-time digital purchase, delivered instantly, processed by Lemon Squeezy
             or Stripe. <span className="font-medium text-foreground">7-day refund promise:</span> if
             you&apos;re not blown away, <Link className="underline" href="/support">email support</Link> within 7 days of purchase with your receipt and we&apos;ll refund you in
             full — no forms, no hoops.

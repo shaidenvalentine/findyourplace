@@ -1,3 +1,4 @@
+import { plusAccess } from "@/lib/server/reportAccess";
 import { z } from "zod";
 import { getRun, isUnlocked } from "@/lib/server/runStore";
 import { resultReport } from "@/lib/server/resultReport";
@@ -6,7 +7,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ run
   const { runId } = await params;
   const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
   try {
-    if (z.uuid().safeParse(runId).success && await isUnlocked(runId)) {
+    if (z.uuid().safeParse(runId).success && (await isUnlocked(runId) || await plusAccess(runId))) {
       const run = await getRun(runId);
       if (run?.runId === runId && run.ranking?.length) {
         return new Response(resultReport(run), { headers: { ...headers,

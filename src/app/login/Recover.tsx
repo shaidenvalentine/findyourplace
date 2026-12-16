@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function Recover({returning}:{returning:boolean}) {
+export function Recover({next}:{next:string}) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [checking, setChecking] = useState(false);
@@ -22,7 +22,7 @@ export function Recover({returning}:{returning:boolean}) {
         signal: AbortSignal.timeout(12000),
       });
       if (res.status === 202) setChecking(true);
-      else if (res.ok) window.location.replace(returning?"/dashboard?return=1":"/dashboard");
+      else if (res.ok) window.location.replace(next);
       else if (res.status === 429) setError("Too many requests. Please wait 15 minutes before trying again.");
       else if (res.status === 403) setError("Invalid or expired code. Use the most recent code or request a new one.");
       else if (res.status === 400) setError("Check the details and try again.");

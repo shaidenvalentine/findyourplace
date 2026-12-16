@@ -1,3 +1,4 @@
+import { plusAccess } from "@/lib/server/reportAccess";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
@@ -350,7 +351,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
   const view = url.searchParams.get("view");
   // Gallery requests must never turn an expired or stale result into a generic share.
   if (view && !run) return new Response(null, { status: 404 });
-  const unlocked = run ? await isUnlocked(runId) : false;
+  const unlocked = run ? (await isUnlocked(runId) || await plusAccess(runId)) : false;
   if (view === "reveal" && !unlocked) return new Response(null, { status: 409 });
   const reveal = unlocked && view !== "teaser";
   const place = reveal && run ? run.ranking[0]?.id : undefined;

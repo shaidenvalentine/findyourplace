@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PRICE_LABEL } from "@/lib/pricing";
+import { accountPath } from "@/lib/reportReturn";
+import { PRICE_LABEL, PLUS_LABEL } from "@/lib/pricing";
 import { loadRunLocal } from "@/lib/run";
 import { LOCATION_COUNT } from "@/data/locations";
-import { track } from "@/lib/analytics";
+import { logEvent, track } from "@/lib/analytics";
 import { Check, Loader2, Lock, ShieldCheck } from "lucide-react";
 
 const includesFor = (count: number) => [
@@ -20,13 +21,17 @@ const includesFor = (count: number) => [
 
 export function Paywall({
   count = LOCATION_COUNT,
+  plusAvailable,
   runId,
   onUnlocked,
 }: {
   count?: number;
+  plusAvailable: boolean;
   runId: string;
   onUnlocked: () => void;
 }) {
+  const [monthly, setMonthly] = useState(false);
+  const plus = monthly && plusAvailable;
   const [email, setEmail] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,20 +97,24 @@ export function Paywall({
           peak of the page, not a plain card sitting under the locked #1. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(60%_100%_at_50%_0%,hsl(var(--accent)/0.16),transparent_70%)]" />
 
-      <p className="relative mb-4 text-sm text-muted-foreground">
-        Explore your ranked places, compare their trade-offs, and use your results
-        as a starting point for deciding where to visit or live.
-      </p>
-
-      <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-        One-time unlock
-      </div>
-      <div className="mb-4 flex items-baseline gap-2.5">
-        <span className="text-5xl font-light tabular-nums tracking-tight">{PRICE_LABEL}</span>
-        <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">
-          pay once
-        </span>
-      </div>
+      <h2 className="relative mb-4 text-2xl font-medium tracking-tight">Reveal your #1 place</h2>
+      <fieldset className="relative mb-5 grid gap-2" disabled={busy}>
+        <legend className="sr-only">Choose how to unlock your results</legend>
+        {(plusAvailable ? [false,true] : [false]).map(recurring =>
+          <label key={String(recurring)} className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors ${plus===recurring?"border-teal-300 bg-teal-300/10":"border-white/20 bg-white/[.03]"}`}>
+            <input type="radio" name="access" className="mt-1 size-4 shrink-0 accent-teal-300"
+              checked={plus===recurring} onChange={() => {setMonthly(recurring);setErr(null);}}/>
+            <span className="grid min-w-0 flex-1 gap-1">
+              <span className="flex flex-wrap items-baseline justify-between gap-x-2 font-semibold">
+                <span>{recurring?"Plus":"Keep this report"}</span>
+                <span>{recurring?PLUS_LABEL:PRICE_LABEL} <span className="text-xs font-normal">{recurring?"/ month":"once"}</span></span>
+              </span>
+              <span className="text-sm text-white/75">{recurring
+                ?"Full results for every quiz, saved places and monthly ideas while subscribed."
+                :"Permanent access to this ranking. No subscription."}</span>
+            </span>
+          </label>)}
+      </fieldset>
 
       <ul className="mb-5 flex flex-col gap-2">
         {includesFor(count).map((item) => (
@@ -117,10 +126,19 @@ export function Paywall({
       </ul>
 
       <Link href="/login" className="mb-4 block text-sm underline">Already paid? Find my results</Link>
+      {plus ? <>
+        <Button asChild variant="gradient" size="lg" className="w-full">
+          <Link href={accountPath(false,runId)+"#billing"} onClick={()=>logEvent("membership_yes",{runId})}>Continue with Plus · {PLUS_LABEL}/mo</Link>
+        </Button>
+        <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">
+          Sign in by email to review your subscription. Renews monthly until you cancel in Account. Access ends after the paid period. USD plus applicable tax. <Link href="/terms" className="underline">Terms</Link>
+        </p>
+      </> : <>
+
       <Input
         type="email"
         inputMode="email"
-        placeholder="you@email.com — for your purchase receipt"
+        placeholder="Email for your receipt"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         onBlur={() => setTouched(true)}
@@ -156,7 +174,7 @@ export function Paywall({
         <ShieldCheck className="size-3.5" /> 7-day refund promise. Contact details in our Terms.
       </div>
       <p className="mt-2 text-center text-xs text-muted-foreground">
-        One payment · no automatic renewal
+        One payment · USD plus applicable tax · no automatic renewal
         <br />
         By unlocking you agree to the{" "}
         <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">
@@ -167,6 +185,7 @@ export function Paywall({
           Privacy
         </Link>
       </p>
+      </>}
     </div>
   );
 }

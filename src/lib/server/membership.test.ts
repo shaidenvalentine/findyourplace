@@ -118,7 +118,7 @@ it("uses only the newest variant price when Lemon retains an older one-time pric
   expect(rpc).not.toHaveBeenCalled();
   rpc.mockResolvedValueOnce({data:true});
   api.mockResolvedValueOnce(history([current,old])).mockResolvedValueOnce(Response.json({data:{
-    type:"checkouts",attributes:{test_mode:false,store_id:1,variant_id:2,preview:{currency:"USD",subtotal:999},url:"https://store.lemonsqueezy.com/checkout/mock"}
+    type:"checkouts",attributes:{test_mode:false,store_id:1,variant_id:2,preview:{currency:"USD",subtotal:499},url:"https://store.lemonsqueezy.com/checkout/mock"}
   }}));
   expect(await checkout({...c,sandbox:false},"buyer@example.org")).toMatch(/checkout/);
   expect(rpc).toHaveBeenCalledOnce();
@@ -145,11 +145,12 @@ it("checks the real monthly terms, targets just Plus and returns to the private 
   await expect(checkout({...c,sandbox:false,price:null},"buyer@example.org")).rejects.toThrow();
   expect(rpc).not.toHaveBeenCalled();
   api.mockResolvedValueOnce(Response.json({data:[price]}))
-    .mockResolvedValueOnce(Response.json({data:{type:"checkouts",attributes:{test_mode:false,store_id:1,variant_id:2,preview:{currency:"USD",subtotal:999},url:"https://store.lemonsqueezy.com/checkout/mock"}}}));
+    .mockResolvedValueOnce(Response.json({data:{type:"checkouts",attributes:{test_mode:false,store_id:1,variant_id:2,preview:{currency:"USD",subtotal:499},url:"https://store.lemonsqueezy.com/checkout/mock"}}}));
   rpc.mockResolvedValueOnce({data:true});
   expect(await checkout({...c,sandbox:false,price:null},"buyer@example.org")).toMatch(/checkout/);
   expect(api.mock.calls[1][0]).toContain("filter[variant_id]=2");
   const a=JSON.parse(api.mock.calls[2][1].body).data.attributes;
+  expect(a.custom_price).toBe(499);
   expect(a.product_options.enabled_variants).toEqual([2]);
   expect(a.product_options.redirect_url).toBe("https://www.findyourplace.app/dashboard?return=1");
   expect(a.product_options.receipt_link_url).toBe(a.product_options.redirect_url);

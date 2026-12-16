@@ -1,3 +1,4 @@
+import { plusAccess } from "@/lib/server/reportAccess";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { getRun, putRun, isUnlocked } from "@/lib/server/runStore";
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
   }
   // Do not send someone to payment until their result is durably stored.
   try {
-    if (await isUnlocked(runId)) return NextResponse.json({ mode: "already-unlocked" });
+    if (await isUnlocked(runId) || await plusAccess(runId)) return NextResponse.json({ mode: "already-unlocked" });
     if (provider !== "dev" && process.env.NODE_ENV === "production") {
       const db = getSupabaseAdmin();
       if (!db || !process.env.RESEND_API_KEY || !process.env.SESSION_SECRET ||

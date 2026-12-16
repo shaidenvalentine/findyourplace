@@ -7,7 +7,7 @@ import { AccountAction } from "./AccountAction";
 import { Button } from "@/components/ui/button";
 import { PlacePhoto } from "./PlacePhoto";
 import { comparePlaces, defaultPlan, parsePlan, PLAN_KEY, priorities, seasons, type Plan, type PlanPlace } from "@/lib/planner";
-import { PRICE_LABEL } from "@/lib/pricing";
+import { PRICE_LABEL, PLUS_LABEL } from "@/lib/pricing";
 import { logEvent } from "@/lib/analytics";
 
 const usd = (amount: number) => "$" + amount.toLocaleString("en-US");
@@ -180,18 +180,19 @@ export function Planner({ places, cloud, active, selling, fromReport }: { fromRe
       <p className="mt-4 max-w-3xl text-sm leading-relaxed text-white/70">Costs are estimates in USD. Temperatures use local summer and winter averages. Season changes the temperature shown. The comparison uses your budget and selected priority. These are planning estimates, so check current prices and weather before booking.</p>
       {(active || selling) && <section className="glass mt-10 rounded-3xl p-5 sm:p-7" aria-labelledby="compare-options">
         <h2 id="compare-options" className="text-2xl">What’s included?</h2>
-        <p className="mt-2 text-sm leading-relaxed text-white/80">The report and Plus are separate purchases. Choose either one, both, or keep comparing for free.</p>
+        <p className="mt-2 text-sm leading-relaxed text-white/80">Keep a single report forever or unlock every quiz with Plus. You can compare places for free.</p>
         <table className="mt-5 w-full table-fixed text-left text-xs leading-relaxed sm:text-sm">
           <caption className="sr-only">Compare the free planner, one-time report and monthly membership</caption>
           <thead><tr className="text-teal-100">
             <th scope="col" className="w-[37%] pb-3 font-medium">Features</th>
             <th scope="col" className="pb-3">Free</th>
             <th scope="col" className="pb-3">Report<br/><span className="font-normal">{PRICE_LABEL} once</span></th>
-            <th scope="col" className="pb-3">Plus<br/><span className="font-normal">$9.99 monthly</span></th>
+            <th scope="col" className="pb-3">Plus<br/><span className="font-normal">{PLUS_LABEL} monthly</span></th>
           </tr></thead>
           <tbody>{[
             ["Fit preview and three-place comparison","Yes","Yes","Yes"],
-            ["Full personal ranking and download","—","Yes","—"],
+            ["Full personal ranking and download","—","One quiz","Every quiz"],
+            ["Online report access","—","Permanent","Paid period"],
             ["Shortlist saved across devices","—","—","Yes"],
             ["Monthly ideas and cost changes","—","—","Yes"],
           ].map(([feature,...cells])=><tr key={feature} className="border-t border-white/15">
@@ -209,16 +210,16 @@ export function Planner({ places, cloud, active, selling, fromReport }: { fromRe
           <Button asChild variant="gradient"><Link href="/start">Get my free preview</Link></Button>
         </div>
         {active || selling ? <div className="glass rounded-3xl p-6">
-          <p className="text-sm text-teal-100">Find Your Place Plus · $9.99/month</p>
+          <p className="text-sm text-teal-100">Find Your Place Plus · {PLUS_LABEL}/month</p>
           <h2 className="mt-3 text-2xl">{active?"Your monthly picks":"Keep exploring"}</h2>
-          <p className="my-4 text-white/80">Save your shortlist across devices, see monthly alternatives and track changes to our cost estimates. The personal report is separate.</p>
+          <p className="my-4 text-white/80">Save your shortlist across devices, see monthly alternatives and track changes to our cost estimates. Includes full results and downloads for every quiz while subscribed.</p>
           <Button asChild variant="gradient"><Link href="/dashboard" onClick={e=>{
             if(active || !dirty.current)return;
             try { sessionStorage.setItem("fyp_planner_draft",JSON.stringify(plan)); }
             catch { if(!confirm("This browser cannot keep your unsaved list. Continue to membership?")) e.preventDefault(); }
           }}>{active?"Open my account":"Review membership"}</Link></Button>
         </div> : <div ref={offer} className="glass rounded-3xl p-6">
-          <p className="text-sm text-teal-100">Membership idea · $9.99/month</p>
+          <p className="text-sm text-teal-100">Membership idea · {PLUS_LABEL}/month</p>
           <h2 className="mt-3 text-2xl">Planning more than one move?</h2>
           <p className="my-4 text-white/80">Would you pay for updated cost alerts for your shortlist and a new personalized set of places each month?</p>
           {voted ? <p role="status" className="flex items-center gap-2 text-teal-100"><Check /> Thanks for your feedback.</p>

@@ -1,4 +1,5 @@
 import "server-only";
+import { PRICE_CENTS } from "@/lib/pricing";
 import crypto from "node:crypto";
 
 /**
@@ -6,8 +7,7 @@ import crypto from "node:crypto";
  *
  * Mirrors the Stripe shape: create a hosted checkout, then unlock from a server-verified
  * webhook. The runId rides along in `checkout_data.custom` and comes back to our webhook
- * as `meta.custom_data.run_id`. The CHARGED price is set by the LS *variant* in the
- * dashboard, not here — keep that variant in sync with PRICE_CENTS.
+ * as `meta.custom_data.run_id`. Checkout pricing is set server-side and verified before redirect.
  */
 
 const LS_CHECKOUTS_URL = "https://api.lemonsqueezy.com/v1/checkouts";
@@ -22,7 +22,7 @@ export async function createLemonCheckout(opts: {
   const variantId = process.env.LEMONSQUEEZY_VARIANT_ID!;
 
   const res = await fetch(LS_CHECKOUTS_URL, {
-    method: "POST",
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
     headers: {
       Accept: "application/vnd.api+json",
       "Content-Type": "application/vnd.api+json",
@@ -32,6 +32,9 @@ export async function createLemonCheckout(opts: {
       data: {
         type: "checkouts",
         attributes: {
+          custom_price: PRICE_CENTS,
+          preview: true,
+          expires_at: new Date(Date.now() + 30 * 60000).toISOString(),
           checkout_data: {
             email: opts.email || undefined,
             custom: { run_id: opts.runId },
@@ -58,10 +61,15 @@ export async function createLemonCheckout(opts: {
     throw new Error(`Lemon Squeezy checkout failed (${res.status})`);
   }
 
-  const json = (await res.json()) as { data?: { attributes?: { url?: string } } };
-  const url = json.data?.attributes?.url;
-  if (!url) throw new Error("Lemon Squeezy checkout returned no URL");
-  return url;
+  const { data } = await res.json();
+  const a = data?.attributes;
+  if (data?.type !== "checkouts" || a?.test_mode !== false || String(a.store_id) !== storeId ||
+      String(a.variant_id) !== variantId || a.preview?.currency !== "USD" ||
+      a.preview.subtotal !== PRICE_CENTS) throw new Error("Unexpected report checkout");
+  const url = new URL(a.url);
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".lemonsqueezy.com") ||
+      url.username || url.password || url.port) throw new Error("Invalid checkout link");
+  return url.href;
 }
 
 /**

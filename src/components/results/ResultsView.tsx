@@ -36,6 +36,7 @@ type Locked = { ranking: RankedPlace[]; circuit: AnnualCircuit | null };
 
 export function ResultsView({ runId, checkoutReturn }: { runId: string; checkoutReturn: boolean }) {
   const [free, setFree] = useState<FreeRun | null>(null);
+  const [plusAvailable,setPlusAvailable]=useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [locked, setLocked] = useState<Locked | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,7 +88,7 @@ export function ResultsView({ runId, checkoutReturn }: { runId: string; checkout
     const timer = window.setTimeout(() => controller.abort(), 8000);
     try {
       const res = await fetch(`/api/result/${runId}`, {
-        method: "GET", cache: "no-store", signal: controller.signal,
+        method: "POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({openReport:true}), cache: "no-store", signal: controller.signal,
       });
       if (!res.ok) throw new Error("Results unavailable");
       const data = await res.json();
@@ -98,6 +99,7 @@ export function ResultsView({ runId, checkoutReturn }: { runId: string; checkout
       setFree(data.free);
       setAmountCents(Number.isInteger(data.amountCents) ? data.amountCents : 0);
       setLocked(data.unlocked ? data.locked : null);
+      setPlusAvailable(data.plusAvailable === true);
       setUnlocked(data.unlocked);
     } catch {
       if (pending.current === controller) setReadFailed(true);
@@ -258,7 +260,7 @@ export function ResultsView({ runId, checkoutReturn }: { runId: string; checkout
             <DeepenMatch free={free} onRefined={setFree} />
 
             <div id="unlock-offer" className="scroll-mt-6" tabIndex={-1}>
-              <Paywall count={free.topCount} runId={runId} onUnlocked={refresh} />
+              <Paywall plusAvailable={plusAvailable} count={free.topCount} runId={runId} onUnlocked={refresh} />
             </div>
           </>
         )}
