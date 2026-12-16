@@ -185,19 +185,19 @@ export function Planner({ places, cloud, active, selling, fromReport }: { fromRe
           <caption className="sr-only">Compare the free planner, one-time report and monthly membership</caption>
           <thead><tr className="text-teal-100">
             <th scope="col" className="w-[37%] pb-3 font-medium">Features</th>
-            <th scope="col" className="pb-3">Free</th>
-            <th scope="col" className="pb-3">Report<br/><span className="font-normal">{PRICE_LABEL} once</span></th>
-            <th scope="col" className="pb-3">Plus<br/><span className="font-normal">{PLUS_LABEL} monthly</span></th>
+            <th scope="col" className="w-[14%] pb-3 text-center">Free</th>
+            <th scope="col" className="pb-3 text-center">Report<br/><span className="font-normal">{PRICE_LABEL} once</span></th>
+            <th scope="col" className="pb-3 text-center">Plus<br/><span className="font-normal">{PLUS_LABEL} monthly</span></th>
           </tr></thead>
           <tbody>{[
             ["Fit preview and three-place comparison","Yes","Yes","Yes"],
             ["Full personal ranking and download","—","One quiz","Every quiz"],
-            ["Online report access","—","Permanent","Paid period"],
+            ["Online report access","—","Always","Paid period"],
             ["Shortlist saved across devices","—","—","Yes"],
             ["Monthly ideas and cost changes","—","—","Yes"],
           ].map(([feature,...cells])=><tr key={feature} className="border-t border-white/15">
             <th scope="row" className="py-3 pr-2 font-normal text-white/80">{feature}</th>
-            {cells.map((value,i)=><td key={i} className={value==="Yes"?"text-teal-100":"text-white/60"}>{value==="Yes"?value:<><span aria-hidden>—</span><span className="sr-only">Not included</span></>}</td>)}
+            {cells.map((value,i)=><td key={i} className={value!=="—"?"px-0.5 text-center text-teal-100":"text-center text-white/60"}>{value!=="—"?value:<><span aria-hidden>—</span><span className="sr-only">Not included</span></>}</td>)}
           </tr>)}</tbody>
         </table>
         <p className="mt-3 text-xs leading-relaxed text-white/70">Prices in USD plus applicable tax. Plus renews monthly until you cancel in Account. Cost changes appear when we update our estimates. Cancelling keeps your purchased reports available.</p>
