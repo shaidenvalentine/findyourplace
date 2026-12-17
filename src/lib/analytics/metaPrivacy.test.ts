@@ -34,3 +34,20 @@ it("rejects a browser purchase and keeps the verified purchase ID stable and opa
   expect(ids[0]).toMatch(/^[a-f0-9]{64}$/);
   expect(ids[1]).toBe(ids[0]);
 });
+
+it.each([true, false])("sends the same JSON only once when beacon accepts a request (%s)", accepted => {
+  const sendBeacon = vi.fn(() => accepted);
+  const fallback = vi.fn().mockResolvedValue(new Response());
+  vi.stubGlobal("navigator", {sendBeacon});
+  vi.stubGlobal("fetch", fallback);
+  vi.stubGlobal("window", {location:{pathname:"/results/private-id",search:"?utm_source=ig&fbclid=discard"}});
+  track("checkout_start", {runId:"private-id"});
+  expect(sendBeacon).toHaveBeenCalledTimes(1);
+  const [url, body] = vi.mocked(navigator.sendBeacon).mock.calls[0];
+  expect(url).toBe("/api/track");
+  expect(typeof body).toBe("string");
+  expect(JSON.parse(String(body))).toMatchObject({name:"checkout_start",path:"/results",source:"instagram"});
+  expect(String(body)).not.toContain("discard");
+  if (accepted) expect(fallback).not.toHaveBeenCalled();
+  else expect(fallback).toHaveBeenCalledWith(url, expect.objectContaining({body,keepalive:true}));
+});

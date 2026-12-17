@@ -69,9 +69,9 @@ function logFirstParty(
       ...extra,
       source: extra.source ?? acquisitionSource(),
     });
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon("/api/track", new Blob([body], { type: "application/json" }));
-    } else {
+    // Send the serialized JSON directly. WebKit can lose Blob bodies during
+    // quick navigation. The receiver reads JSON independently of the MIME type.
+    if (!navigator.sendBeacon?.("/api/track", body)) {
       fetch("/api/track", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
     }
   } catch {

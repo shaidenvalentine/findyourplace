@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { clearQuizProgress, saveDraft } from "@/lib/draft";
-import { track } from "@/lib/analytics";
+import { logEvent, track } from "@/lib/analytics";
 import { ArrowRight, Sparkles, Compass, MapPin, PenLine, Loader2 } from "lucide-react";
 
 export default function StartPage() {
@@ -24,6 +24,9 @@ export default function StartPage() {
   // These cards use buttons, so they do not get Link's automatic prefetching.
   useEffect(() => {
     if (step === "city") return;
+    // Keep optional entry screens separate from guided quiz questions.
+    // Send only the stage, regardless of what was typed or skipped.
+    logEvent(step === "loved" ? "entry_places_view" : "entry_paths_view");
     router.prefetch("/start/ai");
     router.prefetch("/start/words");
     router.prefetch("/quiz");
@@ -55,6 +58,7 @@ export default function StartPage() {
 
   function choose(path: "ai" | "words" | "quiz") {
     const route = path === "ai" ? "/start/ai" : path === "words" ? "/start/words" : "/quiz";
+    logEvent("entry_path_selected");
     startNavigation(() => router.push(route));
   }
 

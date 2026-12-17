@@ -63,3 +63,26 @@ it("measures ordered transitions per browser even with direct entries and repeat
   expect(overview.revenue.unlocks).toBe(1);
   expect(overview.rates.overall).toBe(0);
 });
+
+it("keeps offer loads separate from visible prices and counts each browser once", async () => {
+  mock.admin.mockReturnValue(null);
+  const store = getAnalyticsStore();
+  await store.record({ name: "paywall_view", sessionId: "a" });
+  await store.record({ name: "paywall_view", sessionId: "" });
+  const first = await store.overview(7);
+  expect(first.funnel.find(f => f.name === "paywall_view")?.sessions).toBe(1);
+  expect(first.reach.either).toBe(0);
+  for (const sessionId of ["a", "a", "b", "", null]) {
+    await store.record({ name: "report_price_visible", sessionId });
+    await store.record({ name: "entry_places_view", sessionId });
+  }
+  for (const sessionId of ["b", "c"]) {
+    await store.record({ name: "plus_price_visible", sessionId });
+    await store.record({ name: "entry_paths_view", sessionId });
+  }
+  await store.record({ name: "entry_path_selected", sessionId: "b" });
+  const summary = await store.overview(7);
+  expect(summary.reach).toEqual({ places: 2, choices: 2, selected: 1, report: 2, plus: 2, either: 3 });
+  expect(summary.funnel.find(f => f.name === "checkout_start")?.sessions).toBe(0);
+  expect(summary.revenue.unlocks).toBe(0);
+});

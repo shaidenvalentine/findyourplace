@@ -41,3 +41,40 @@ it("carries a Story through the quiz and clears it on a different tagged visit",
     vi.unstubAllGlobals();
   }
 });
+
+it("recognizes Instagram's bio link without assigning it to a specific Reel or retaining click IDs", () => {
+  expect(classifyAcquisition("?utm_source=ig&utm_medium=social&utm_content=link_in_bio&fbclid=test")).toBe("instagram");
+  expect(classifyAcquisition("?utm_source=IG&utm_content=link_in_bio")).toBe("instagram");
+  expect(classifyAcquisition("?utm_source=ig_other&utm_content=link_in_bio")).toBeNull();
+  expect(classifyAcquisition("?utm_source=ig&utm_content=c01")).toBe("instagram");
+});
+
+it.each([
+  ["https://www.findyourplace.app/?utm_source=ig&fbclid=discard", "", "instagram"],
+  ["https://www.findyourplace.app/?utm_source=instagram&utm_campaign=first100&utm_content=story_1", "", "instagram/story/first100_1"],
+  ["https://example.com/?utm_source=ig", "", null],
+  ["https://www.findyourplace.app/login?utm_source=ig", "", null],
+  ["https://www.findyourplace.app/?utm_source=ig", "?utm_source=other", null],
+])("handles a fast start from %s with destination tags %s", async (referrer, search, expected) => {
+  vi.resetModules();
+  const { acquisitionSource: read } = await import("./acquisition");
+  const location = { origin: "https://www.findyourplace.app", pathname: "/start", search };
+  vi.stubGlobal("window", { location });
+  vi.stubGlobal("document", { referrer });
+  let stored: string | null = null;
+  vi.stubGlobal("sessionStorage", {
+    getItem: () => stored,
+    setItem: (_: string, value: string) => { stored = value; },
+    removeItem: () => { stored = null; },
+  });
+  try {
+    expect(read()).toBe(expected);
+    expect(stored).toBe(expected);
+    location.search = "?utm_source=other";
+    expect(read()).toBeNull();
+    location.search = "";
+    expect(read()).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

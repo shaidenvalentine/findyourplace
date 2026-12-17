@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,37 @@ const includesFor = (count: number) => [
   "Reasons and trade-offs for your top matches",
   "A downloadable copy of your ranking",
 ];
+
+// A visible price is distinct from the offer mounting below the fold.
+// Report each price at most once per mount. Never block rendering on tracking.
+function OfferPrice({ recurring, runId }: { recurring: boolean; runId: string }) {
+  const price = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const node = price.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    let active = true;
+    const observer = new IntersectionObserver(entries => {
+      const last = entries[entries.length - 1];
+      if (!active || document.visibilityState !== "visible" || !last?.isIntersecting ||
+          last.intersectionRatio < 0.5 || !last.intersectionRect.width || !last.intersectionRect.height) return;
+      logEvent(recurring ? "plus_price_visible" : "report_price_visible", { runId });
+      stop();
+    }, { threshold: 0.5 });
+    function observeVisiblePage() {
+      observer.disconnect();
+      if (active && document.visibilityState === "visible" && node) observer.observe(node);
+    }
+    function stop() {
+      active = false;
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", observeVisiblePage);
+    }
+    document.addEventListener("visibilitychange", observeVisiblePage);
+    observeVisiblePage();
+    return stop;
+  }, [recurring, runId]);
+  return <span ref={price}>{recurring?PLUS_LABEL:PRICE_LABEL} <span className="text-xs font-normal">{recurring?"/ month":"once"}</span></span>;
+}
 
 export function Paywall({
   count = LOCATION_COUNT,
@@ -38,9 +69,9 @@ export function Paywall({
   const [err, setErr] = useState<string | null>(null);
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
-  // Meta "AddToCart" — the user reached the gate. The core paid-intent signal.
+  // Preserve the historical mount count separately from price visibility.
   useEffect(() => {
-    track("paywall_view", { runId });
+    logEvent("paywall_view", { runId });
   }, [runId]);
 
   async function startCheckout() {
@@ -107,7 +138,7 @@ export function Paywall({
             <span className="grid min-w-0 flex-1 gap-1">
               <span className="flex flex-wrap items-baseline justify-between gap-x-2 font-semibold">
                 <span>{recurring?"Plus":"Keep this report"}</span>
-                <span>{recurring?PLUS_LABEL:PRICE_LABEL} <span className="text-xs font-normal">{recurring?"/ month":"once"}</span></span>
+                <OfferPrice recurring={recurring} runId={runId} />
               </span>
               <span className="text-sm text-white/75">{recurring
                 ?"Full results for every quiz, saved places and monthly ideas while subscribed."

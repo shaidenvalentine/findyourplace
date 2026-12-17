@@ -13,7 +13,8 @@ const SOURCES: AcquisitionSource[] = ["instagram", "instagram/story", "instagram
 
 export function classifyAcquisition(search: string): AcquisitionSource | null {
   const params = new URLSearchParams(search);
-  if (params.get("utm_source")?.toLowerCase() !== "instagram") return null;
+  const source = params.get("utm_source")?.toLowerCase();
+  if (source !== "instagram" && source !== "ig") return null;
   const content = params.get("utm_content")?.toLowerCase() ?? "";
   if (params.get("utm_campaign") === "fyp_web" && CREATIVE_SLOTS.includes(content)) {
     const medium = params.get("utm_medium");
@@ -31,15 +32,39 @@ export function safeSource(value: unknown): AcquisitionSource | null {
   return SOURCES.find(source => source === value) ?? null;
 }
 
+// A quick tap can open /start before the homepage effect runs. Recover only
+// an explicit tag on our own homepage, once, before consulting tab storage.
+let checkedEntry = false;
+function entrySearch() {
+  const { search, origin, pathname } = window.location;
+  if (checkedEntry) return search;
+  checkedEntry = true;
+  if (pathname !== "/start" || new URLSearchParams(search).has("utm_source")) return search;
+  try {
+    const navigation = window.performance?.getEntriesByType?.("navigation")[0];
+    for (const raw of [navigation?.name, document.referrer]) {
+      if (!raw) continue;
+      const url = new URL(raw);
+      if (url.origin === origin && url.pathname === "/" && url.searchParams.has("utm_source")) {
+        return url.search;
+      }
+    }
+  } catch {
+    // Referrer or navigation timing may be unavailable.
+  }
+  return search;
+}
+
 export function acquisitionSource(): AcquisitionSource | null {
   if (typeof window === "undefined") return null;
-  const current = classifyAcquisition(window.location.search);
+  const search = entrySearch();
+  const current = classifyAcquisition(search);
   try {
     if (current) {
       sessionStorage.setItem(KEY, current);
       return current;
     }
-    if (new URLSearchParams(window.location.search).has("utm_source")) {
+    if (new URLSearchParams(search).has("utm_source")) {
       sessionStorage.removeItem(KEY);
       return null;
     }

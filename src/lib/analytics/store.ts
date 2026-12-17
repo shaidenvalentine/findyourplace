@@ -26,6 +26,14 @@ export type AnalyticsOverview = {
   campaigns: ReturnType<typeof creativeOverview>;
   windowDays: number;
   funnel: FunnelRow[];
+  reach: {
+    places: number;
+    choices: number;
+    selected: number;
+    report: number;
+    plus: number;
+    either: number;
+  };
   quizSteps: QuizStepRow[];
   byDay: DayRow[];
   runs: { total: number; bySource: { source: string; count: number }[] };
@@ -226,7 +234,7 @@ function composeOverview(args: {
 }): AnalyticsOverview {
   const { eventRows } = args;
 
-  // Distinct sessions per funnel event (fall back to row id when no session id).
+  // A ledger order can lack a matching browser. Never invent browsers for page events.
   const sessionsByEvent = new Map<AnalyticsEventName, Set<string>>();
   // Distinct sessions reaching each quiz step index.
   const sessionsByStep = new Map<number, Set<string>>();
@@ -236,7 +244,8 @@ function composeOverview(args: {
   let anon = 0;
   for (const row of eventRows) {
     const name = row.name as AnalyticsEventName;
-    const sid = row.session_id ?? `anon_${anon++}`;
+    if (!row.session_id && name !== "purchase") continue;
+    const sid = row.session_id || `anon_${anon++}`;
 
     if (!sessionsByEvent.has(name)) sessionsByEvent.set(name, new Set());
     sessionsByEvent.get(name)!.add(sid);
@@ -301,6 +310,17 @@ function composeOverview(args: {
     windowDays: args.windowDays,
     campaigns: args.campaigns,
     funnel,
+    reach: {
+      places: sessionsByEvent.get("entry_places_view")?.size ?? 0,
+      choices: sessionsByEvent.get("entry_paths_view")?.size ?? 0,
+      selected: sessionsByEvent.get("entry_path_selected")?.size ?? 0,
+      report: sessionsByEvent.get("report_price_visible")?.size ?? 0,
+      plus: sessionsByEvent.get("plus_price_visible")?.size ?? 0,
+      either: new Set([
+        ...(sessionsByEvent.get("report_price_visible") ?? []),
+        ...(sessionsByEvent.get("plus_price_visible") ?? []),
+      ]).size,
+    },
     quizSteps,
     byDay,
     runs: { total: args.runsTotal, bySource: args.bySource },

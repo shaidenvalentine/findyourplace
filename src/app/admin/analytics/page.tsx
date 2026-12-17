@@ -107,6 +107,45 @@ export default async function AnalyticsPage({
           </CardContent>
         </Card>
 
+        <Card className="mt-5">
+          <CardHeader>
+            <CardTitle>Quiz entry and results page prices</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Each row counts distinct browsers. Tracking began December 17, 2026.
+              Earlier offer loads have no price visibility data.
+            </p>
+          </CardHeader>
+          <CardContent className="grid gap-5 sm:grid-cols-2">
+            {[
+              { title: "Quiz entry", rows: [
+                ["Places question opened", data.reach.places],
+                ["Path choices opened", data.reach.choices],
+                ["Path selected", data.reach.selected],
+              ] },
+              { title: "Prices on screen", rows: [
+                ["One-time report", data.reach.report],
+                ["Monthly Plus", data.reach.plus],
+                ["At least one price", data.reach.either],
+              ] },
+            ].map(group => (
+              <div key={group.title}>
+                <h3 className="mb-2 text-sm font-semibold">{group.title}</h3>
+                <dl className="space-y-2 text-sm">
+                  {group.rows.map(([label, count]) => (
+                    <div key={label} className="flex justify-between gap-3">
+                      <dt>{label}</dt><dd className="tabular-nums">{count.toLocaleString()}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              A price counts when at least half its label enters the visible tab’s viewport.
+              A browser can see both prices. Loading the results page alone does not count as seeing a price.
+            </p>
+          </CardContent>
+        </Card>
+
         {/* Funnel */}
         <Card className="mt-5">
           <CardHeader>
